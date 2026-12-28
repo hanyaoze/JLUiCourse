@@ -374,7 +374,7 @@ public class JLUiCourseApi(
             while (true)
             {
                 var response = await client.HttpPostAsync("xsxk/sc/clazz/list", null);
-                if (response.StartsWith('<'))
+                if (SessionExpiryDetector.IsSessionExpired(response))
                 {
                     messenger.Send(new SystemBannerMessage(
                         "登录已失效，应用即将重启",

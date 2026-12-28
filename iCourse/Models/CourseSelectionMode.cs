@@ -18,6 +18,7 @@ public enum CourseSelectionMode
 public sealed class CourseSelectionModeState
 {
     private volatile bool scavenge;
+    private volatile bool steady;
 
     public CourseSelectionMode Mode
     {
@@ -26,4 +27,14 @@ public sealed class CourseSelectionModeState
     }
 
     public bool IsScavenge => scavenge;
+
+    /// <summary>
+    /// 稳态低速：单通道 + 200-500ms 间隔，贴近手动点击节奏，
+    /// 降低开抢瞬间触发「请求过于频繁」限流的概率。与捡漏模式正交。
+    /// </summary>
+    public bool IsSteady
+    {
+        get => steady;
+        set => steady = value;
+    }
 }

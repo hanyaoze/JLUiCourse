@@ -9,11 +9,13 @@ public sealed class CourseSelectionEngine
     private readonly CourseSelectionResponseClassifier classifier;
     private readonly ICourseSelectionDelay delay;
     private readonly CourseSelectionOptions options;
+    private readonly CourseSelectionModeState? mode;
 
     public CourseSelectionEngine(
         CourseSelectionResponseClassifier classifier,
         ICourseSelectionDelay delay,
-        CourseSelectionOptions options)
+        CourseSelectionOptions options,
+        CourseSelectionModeState? mode = null)
     {
         ArgumentNullException.ThrowIfNull(classifier);
         ArgumentNullException.ThrowIfNull(delay);
@@ -29,14 +31,16 @@ public sealed class CourseSelectionEngine
             throw new ArgumentOutOfRangeException(nameof(options), "Concurrency must be between 1 and 20.");
         }
 
-        if (options.UnknownResponseLimit != 5)
+        if (options.UnknownResponseLimit is < 1 or > 1000)
         {
-            throw new ArgumentOutOfRangeException(nameof(options), "Unknown-response limit must be five.");
+            throw new ArgumentOutOfRangeException(
+                nameof(options), "Unknown-response limit must be between 1 and 1000.");
         }
 
         this.classifier = classifier;
         this.delay = delay;
         this.options = options;
+        this.mode = mode;
     }
 
     public async Task<IReadOnlyList<CourseSelectionSnapshot>> RunAsync(
@@ -132,7 +136,8 @@ public sealed class CourseSelectionEngine
         var progressPublisher = new ProgressPublisher(progress);
         var courseFault = new FirstFault();
         var startSignal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var lanes = new Task[options.LanesPerCourse];
+        var laneCount = mode?.IsSteady == true ? 1 : options.LanesPerCourse;
+        var lanes = new Task[laneCount];
 
         for (var lane = 0; lane < lanes.Length; lane++)
         {

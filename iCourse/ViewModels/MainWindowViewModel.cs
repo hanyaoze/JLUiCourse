@@ -46,6 +46,9 @@ public partial class MainWindowViewModel : ObservableObject
     private bool isScavengeMode;
 
     [ObservableProperty]
+    private bool isSteadyMode;
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanStartSelection))]
     [NotifyCanExecuteChangedFor(nameof(StartSelectCourseCommand))]
     [NotifyCanExecuteChangedFor(nameof(SelectCoursesCommand))]
@@ -99,6 +102,7 @@ public partial class MainWindowViewModel : ObservableObject
         this.selectionMode = selectionMode ?? new CourseSelectionModeState();
 
         IsScavengeMode = this.selectionMode.IsScavenge;
+        IsSteadyMode = this.selectionMode.IsSteady;
 
         AutoLogin = credentials.AutoLogin;
         AutoSelectBatch = credentials.AutoSelectBatch;
@@ -134,6 +138,9 @@ public partial class MainWindowViewModel : ObservableObject
         selectionMode.Mode = value
             ? CourseSelectionMode.Scavenge
             : CourseSelectionMode.Rush;
+
+    partial void OnIsSteadyModeChanged(bool value) =>
+        selectionMode.IsSteady = value;
 
     [RelayCommand]
     private async Task Login()

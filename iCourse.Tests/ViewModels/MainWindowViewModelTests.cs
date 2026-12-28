@@ -38,12 +38,21 @@ public sealed class MainWindowViewModelTests
 
         Assert.False(viewModel.IsScavengeMode);
         Assert.Equal(CourseSelectionMode.Rush, mode.Mode);
+        Assert.False(viewModel.IsSteadyMode);
+        Assert.False(mode.IsSteady);
 
         viewModel.IsScavengeMode = true;
         Assert.Equal(CourseSelectionMode.Scavenge, mode.Mode);
 
         viewModel.IsScavengeMode = false;
         Assert.Equal(CourseSelectionMode.Rush, mode.Mode);
+
+        viewModel.IsSteadyMode = true;
+        Assert.True(mode.IsSteady);
+        Assert.False(mode.IsScavenge);
+
+        viewModel.IsSteadyMode = false;
+        Assert.False(mode.IsSteady);
     }
 
     [Fact]

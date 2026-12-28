@@ -10,7 +10,8 @@ public sealed class CourseSelectionEngineTests
     [Theory]
     [InlineData(3, 20, 5)]
     [InlineData(2, 21, 5)]
-    [InlineData(2, 20, 4)]
+    [InlineData(2, 20, 0)]
+    [InlineData(2, 20, 1001)]
     public void Constructor_RejectsOptionsOutsideFixedSafetyLimits(
         int lanesPerCourse,
         int maxConcurrency,
@@ -536,6 +537,52 @@ public sealed class CourseSelectionEngineTests
     }
 
     [Fact]
+    public async Task RunAsync_SteadyModeUsesSingleLane()
+    {
+        var calls = 0;
+        var transport = new ScriptedTransport((_, _) =>
+        {
+            Interlocked.Increment(ref calls);
+            return Task.FromResult(Success());
+        });
+        var mode = new CourseSelectionModeState { IsSteady = true };
+        var engine = new CourseSelectionEngine(
+            new CourseSelectionResponseClassifier(),
+            new ImmediateDelay(),
+            new CourseSelectionOptions(2, 20, 60),
+            mode);
+
+        var result = await engine.RunAsync(
+            [Course("1")], transport, _ => { }, CancellationToken.None)
+            .WaitAsync(TimeSpan.FromSeconds(2));
+
+        Assert.Equal(CourseSelectionState.Succeeded, Assert.Single(result).State);
+        Assert.Equal(1, calls);
+    }
+
+    [Fact]
+    public async Task RunAsync_HigherUnknownResponseLimitKeepsRetryingPastFive()
+    {
+        var calls = 0;
+        var transport = new ScriptedTransport((_, _) =>
+        {
+            var call = Interlocked.Increment(ref calls);
+            return Task.FromResult(call <= 10 ? Unknown("新返回值") : Success());
+        });
+        var engine = new CourseSelectionEngine(
+            new CourseSelectionResponseClassifier(),
+            new ImmediateDelay(),
+            new CourseSelectionOptions(2, 20, 60));
+
+        var result = await engine.RunAsync(
+            [Course("1")], transport, _ => { }, CancellationToken.None)
+            .WaitAsync(TimeSpan.FromSeconds(2));
+
+        Assert.Equal(CourseSelectionState.Succeeded, Assert.Single(result).State);
+        Assert.True(calls > 10);
+    }
+
+    [Fact]
     public async Task RunAsync_EmptyCourseListReturnsEmptyResult()
     {
         var transport = new ScriptedTransport((_, _) => throw new InvalidOperationException("must not be called"));
@@ -571,6 +618,22 @@ public sealed class CourseSelectionEngineTests
                 value,
                 TimeSpan.FromMilliseconds(200),
                 TimeSpan.FromMilliseconds(500)));
+    }
+
+    [Fact]
+    public void AggressiveDelay_SteadyModeUsesGentleRetryBounds()
+    {
+        var delay = new AggressiveCourseSelectionDelay(
+            new CourseSelectionModeState { IsSteady = true });
+
+        Assert.All(
+            Enumerable.Range(0, 100).Select(_ => delay.GetTransientDelay()),
+            value => Assert.InRange(
+                value,
+                TimeSpan.FromMilliseconds(200),
+                TimeSpan.FromMilliseconds(500)));
+        Assert.Equal(TimeSpan.FromMilliseconds(250), delay.GetNetworkDelay(1));
+        Assert.Equal(TimeSpan.FromSeconds(2), delay.GetNetworkDelay(100));
     }
 
     [Fact]

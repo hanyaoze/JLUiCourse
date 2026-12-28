@@ -18,6 +18,10 @@
               Foreground="White"
               IsChecked="{Binding IsScavengeMode, Mode=TwoWay}"
               ToolTip.Tip="课容量已满时不再放弃，持续等待他人退课，并把重试间隔放宽到 200-500 毫秒。适合退补选期间长时间挂机。" />
+    <CheckBox Content="稳态低速"
+              Foreground="White"
+              IsChecked="{Binding IsSteadyMode, Mode=TwoWay}"
+              ToolTip.Tip="每门课只用单通道、200-500 毫秒间隔重试，贴近手动点击节奏，降低开抢瞬间被判定“请求过于频繁”而限流的概率。可与捡漏模式同时开启。" />
 
     <Button Content="登录"
             Height="32"

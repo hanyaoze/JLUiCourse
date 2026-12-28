@@ -32,15 +32,15 @@ public sealed class AggressiveCourseSelectionDelay : ICourseSelectionDelay
 
     public TimeSpan GetTransientDelay() =>
         TimeSpan.FromMilliseconds(
-            mode.IsScavenge
+            mode.IsScavenge || mode.IsSteady
                 ? Random.Shared.Next(ScavengeMinDelayMs, ScavengeMaxDelayMs + 1)
                 : Random.Shared.Next(RushMinDelayMs, RushMaxDelayMs + 1));
 
     public TimeSpan GetNetworkDelay(int failureCount) =>
         ExponentialDelay(
-            TimeSpan.FromMilliseconds(100),
+            TimeSpan.FromMilliseconds(mode.IsSteady ? 250 : 100),
             failureCount,
-            TimeSpan.FromSeconds(1));
+            mode.IsSteady ? TimeSpan.FromSeconds(2) : TimeSpan.FromSeconds(1));
 
     public TimeSpan GetRateLimitDelay(TimeSpan? retryAfter, int failureCount) =>
         retryAfter is { } requested &&

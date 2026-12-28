@@ -130,6 +130,13 @@ public sealed class MainWindowLayoutTests
 
         Assert.Equal("{Binding IsScavengeMode, Mode=TwoWay}", Attribute(toggle, "IsChecked"));
         Assert.False(string.IsNullOrWhiteSpace(AttributeOrDefault(toggle, "ToolTip.Tip")));
+
+        var steady = Assert.Single(
+            document.Descendants(),
+            element => element.Name.LocalName == "CheckBox" &&
+                AttributeOrDefault(element, "Content") == "稳态低速");
+        Assert.Equal("{Binding IsSteadyMode, Mode=TwoWay}", Attribute(steady, "IsChecked"));
+        Assert.False(string.IsNullOrWhiteSpace(AttributeOrDefault(steady, "ToolTip.Tip")));
     }
 
     [Fact]
