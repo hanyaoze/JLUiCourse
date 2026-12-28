@@ -132,7 +132,12 @@ public class JLUiCourseApi(
         KeepOnline();
     }
 
-    public async Task StartSelectClassAsync()
+    public async Task<List<Course>> GetFavoriteCoursesAsync()
+    {
+        return await FetchFavoriteCoursesAsync(CancellationToken.None);
+    }
+
+    public async Task StartSelectClassAsync(IReadOnlyList<Course>? selectedCourses = null)
     {
         if (!runGuard.TryBegin(out var runToken))
         {
@@ -145,7 +150,9 @@ public class JLUiCourseApi(
         var wasCancelled = false;
         try
         {
-            var courses = await GetFavoriteCoursesAsync(runToken);
+            var courses = selectedCourses is not null
+                ? selectedCourses.ToList()
+                : await FetchFavoriteCoursesAsync(runToken);
             runToken.ThrowIfCancellationRequested();
 
             if (courses.Count == 0)
@@ -331,7 +338,7 @@ public class JLUiCourseApi(
         return batchInfos;
     }
 
-    private async Task<List<Course>> GetFavoriteCoursesAsync(CancellationToken token)
+    private async Task<List<Course>> FetchFavoriteCoursesAsync(CancellationToken token)
     {
         var coursesList = new List<Course>();
 

@@ -46,6 +46,22 @@ public sealed class DialogService(IServiceProvider services) : IDialogService
         });
     }
 
+    public Task<List<Course>?> SelectFavoriteCoursesAsync(
+        IReadOnlyList<Course> favorites,
+        IReadOnlyCollection<string>? selectedCourseIds = null)
+    {
+        return RunOnUiThreadAsync(async () =>
+        {
+            var viewModel = new SelectFavoriteCoursesViewModel(
+                this,
+                favorites,
+                selectedCourseIds);
+            viewModel.Initialize();
+            var window = new SelectFavoriteCoursesWindow { DataContext = viewModel };
+            return await window.ShowDialog<List<Course>?>(GetOwnerOrThrow());
+        });
+    }
+
     public Task ShowQueryCoursesAsync()
     {
         return RunOnUiThreadAsync(async () =>

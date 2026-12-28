@@ -9,5 +9,8 @@ public interface IDialogService
     Task ShowMessageAsync(string title, string message);
     Task<string?> ShowCaptchaAsync(string base64Image);
     Task<BatchInfo?> SelectBatchAsync(IReadOnlyList<BatchInfo> batches);
+    Task<List<Course>?> SelectFavoriteCoursesAsync(
+        IReadOnlyList<Course> favorites,
+        IReadOnlyCollection<string>? selectedCourseIds = null);
     Task ShowQueryCoursesAsync();
 }

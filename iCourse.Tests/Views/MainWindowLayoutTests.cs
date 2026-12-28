@@ -104,6 +104,22 @@ public sealed class MainWindowLayoutTests
     }
 
     [Fact]
+    public void LoginControl_ExposesSelectCoursesAction()
+    {
+        var document = LoadView("LoginControl.axaml");
+        var buttons = document.Descendants().Where(
+            element => element.Name.LocalName == "Button").ToList();
+
+        var select = Button(buttons, "选择要抢的课程");
+        Assert.Equal("{Binding AreAfterLoginButtonsVisible}", Attribute(select, "IsVisible"));
+        Assert.Equal("{Binding CanStartSelection}", Attribute(select, "IsEnabled"));
+        Assert.Equal("{Binding SelectCoursesCommand}", Attribute(select, "Command"));
+        Assert.Contains(
+            document.Descendants().SelectMany(element => element.Attributes()),
+            attribute => attribute.Value.Contains("SelectedCourseSummary"));
+    }
+
+    [Fact]
     public void LoginControl_ExposesScavengeModeToggle()
     {
         var document = LoadView("LoginControl.axaml");

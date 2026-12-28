@@ -18,7 +18,8 @@ public sealed class UserCredentialsTests
             Password = "p",
             LastBatchId = "b",
             AutoLogin = true,
-            AutoSelectBatch = true
+            AutoSelectBatch = true,
+            SelectedCourseIds = ["c1", "c2"]
         };
 
         var loaded = new UserCredentials(paths);
@@ -29,5 +30,6 @@ public sealed class UserCredentialsTests
         Assert.Equal("b", loaded.LastBatchId);
         Assert.True(loaded.AutoLogin);
         Assert.True(loaded.AutoSelectBatch);
+        Assert.Equal(["c1", "c2"], loaded.SelectedCourseIds);
     }
 }

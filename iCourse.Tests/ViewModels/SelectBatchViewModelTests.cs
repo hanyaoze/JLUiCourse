@@ -139,6 +139,9 @@ public sealed class SelectBatchViewModelTests(HeadlessFixture app)
 
         public Task<string?> ShowCaptchaAsync(string base64Image) => Task.FromResult<string?>(null);
         public Task<BatchInfo?> SelectBatchAsync(IReadOnlyList<BatchInfo> batches) => Task.FromResult<BatchInfo?>(null);
+        public Task<List<Course>?> SelectFavoriteCoursesAsync(
+            IReadOnlyList<Course> favorites,
+            IReadOnlyCollection<string>? selectedCourseIds = null) => Task.FromResult<List<Course>?>(null);
         public Task ShowQueryCoursesAsync() => Task.CompletedTask;
     }
 }

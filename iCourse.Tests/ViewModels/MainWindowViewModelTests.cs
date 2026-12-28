@@ -372,21 +372,116 @@ public sealed class MainWindowViewModelTests
         Assert.False(viewModel.IsProgressVisible);
     }
 
+    [Fact]
+    public async Task SelectCourses_Confirm_PersistsSelectedCourseIdsAndUpdatesSummary()
+    {
+        var api = new FakeApi();
+        api.Favorites.AddRange([Course("c1", "课程1"), Course("c2", "课程2"), Course("c3", "课程3")]);
+        var dialogs = new FakeDialogService
+        {
+            SelectionResult = [api.Favorites[0], api.Favorites[2]]
+        };
+        var credentials = CreateCredentials();
+        var (viewModel, messenger, _) = CreateViewModel(api: api, dialogs: dialogs, credentials: credentials);
+        messenger.Send(new SetBatchFinishedMessage(new BatchInfo { batchId = "batch" }));
+
+        await viewModel.SelectCoursesCommand.ExecuteAsync(null);
+
+        Assert.Equal(["c1", "c3"], credentials.SelectedCourseIds);
+        Assert.Equal("已选 2/3 门", viewModel.SelectedCourseSummary);
+        Assert.Equal(3, dialogs.SelectableCourses?.Count);
+    }
+
+    [Fact]
+    public async Task SelectCourses_Cancel_LeavesSelectionUnchanged()
+    {
+        var api = new FakeApi();
+        api.Favorites.Add(Course("c1", "课程1"));
+        var dialogs = new FakeDialogService { SelectionResult = null };
+        var credentials = CreateCredentials();
+        var (viewModel, messenger, _) = CreateViewModel(api: api, dialogs: dialogs, credentials: credentials);
+        messenger.Send(new SetBatchFinishedMessage(new BatchInfo { batchId = "batch" }));
+
+        await viewModel.SelectCoursesCommand.ExecuteAsync(null);
+
+        Assert.Null(credentials.SelectedCourseIds);
+        Assert.Equal("全部收藏", viewModel.SelectedCourseSummary);
+        Assert.False(viewModel.IsBannerVisible);
+    }
+
+    [Fact]
+    public async Task StartWithSelectedCourses_OnlyPassesChosenSubsetToEngine()
+    {
+        var api = new FakeApi();
+        api.Favorites.AddRange([Course("c1", "课程1"), Course("c2", "课程2"), Course("c3", "课程3")]);
+        var credentials = CreateCredentials(["c2"]);
+        var (viewModel, messenger, _) = CreateViewModel(api: api, credentials: credentials);
+        messenger.Send(new SetBatchFinishedMessage(new BatchInfo { batchId = "batch" }));
+
+        await viewModel.StartSelectCourseCommand.ExecuteAsync(null);
+
+        Assert.Equal(1, api.StartCallCount);
+        var selected = Assert.Single(api.LastSelectedCourses!);
+        Assert.Equal("c2", selected.CourseId);
+    }
+
+    [Fact]
+    public async Task StartWithoutSelection_PassesNullToPreserveFullFavoriteBehavior()
+    {
+        var api = new FakeApi();
+        var (viewModel, messenger, _) = CreateViewModel(api: api);
+        messenger.Send(new SetBatchFinishedMessage(new BatchInfo { batchId = "batch" }));
+
+        await viewModel.StartSelectCourseCommand.ExecuteAsync(null);
+
+        Assert.Equal(1, api.StartCallCount);
+        Assert.Null(api.LastSelectedCourses);
+    }
+
+    [Fact]
+    public async Task StartWithStaleSelection_WarnsAndDoesNotStart()
+    {
+        var api = new FakeApi();
+        api.Favorites.Add(Course("c1", "课程1"));
+        var credentials = CreateCredentials(["gone"]);
+        var (viewModel, messenger, _) = CreateViewModel(api: api, credentials: credentials);
+        messenger.Send(new SetBatchFinishedMessage(new BatchInfo { batchId = "batch" }));
+
+        await viewModel.StartSelectCourseCommand.ExecuteAsync(null);
+
+        Assert.Equal(0, api.StartCallCount);
+        Assert.Contains("不在收藏中", viewModel.BannerText);
+        Assert.False(viewModel.IsSelectionRunning);
+    }
+
+    private static Course Course(string courseId, string name) =>
+        new() { CourseId = courseId, Name = name, TeacherName = string.Empty, ClassLocation = string.Empty };
+
+    private static UserCredentials CreateCredentials(List<string>? selectedCourseIds = null)
+    {
+        var root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        return new UserCredentials(new FakeAppPaths(root)) { SelectedCourseIds = selectedCourseIds };
+    }
+
     private static (MainWindowViewModel ViewModel, WeakReferenceMessenger Messenger, FakeApi Api) CreateViewModel(
         FakeApi? api = null,
-        IUiDispatcher? dispatcher = null)
+        IUiDispatcher? dispatcher = null,
+        FakeDialogService? dialogs = null,
+        UserCredentials? credentials = null)
     {
         var root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
 
         api ??= new FakeApi();
         dispatcher ??= new ImmediateUiDispatcher();
+        dialogs ??= new FakeDialogService();
         var messenger = new WeakReferenceMessenger();
-        var credentials = new UserCredentials(new FakeAppPaths(root));
+        credentials ??= new UserCredentials(new FakeAppPaths(root));
         var viewModel = new MainWindowViewModel(
             api,
             credentials,
-            new FakeDialogService(),
+            dialogs,
             dispatcher,
             messenger);
 
@@ -438,16 +533,20 @@ public sealed class MainWindowViewModelTests
 
         public int StartCallCount { get; private set; }
         public int StopCallCount { get; private set; }
+        public List<Course> Favorites { get; } = [];
+        public IReadOnlyList<Course>? LastSelectedCourses { get; private set; }
 
         public Task AddToFavoritesAsync(Course course) => Task.CompletedTask;
         public Task LoginAsync(string username, string password) => Task.CompletedTask;
+        public Task<List<Course>> GetFavoriteCoursesAsync() => Task.FromResult(Favorites);
         public Task<List<Course>> QueryCoursesAsync(int index, int pageMaxSize) => Task.FromResult(new List<Course>());
         public Task<List<Course>> QueryCoursesAsync(int index, int pageMaxSize, string key) => Task.FromResult(new List<Course>());
         public Task SetBatchIdAsync(BatchInfo batch) => Task.CompletedTask;
 
-        public Task StartSelectClassAsync()
+        public Task StartSelectClassAsync(IReadOnlyList<Course>? selectedCourses = null)
         {
             StartCallCount++;
+            LastSelectedCourses = selectedCourses;
             return startCompletion?.Task ?? Task.CompletedTask;
         }
 
@@ -469,7 +568,17 @@ public sealed class MainWindowViewModelTests
 
     private sealed class FakeDialogService : IDialogService
     {
+        public IReadOnlyList<Course>? SelectableCourses { get; set; }
+        public List<Course>? SelectionResult { get; set; }
+
         public Task<BatchInfo?> SelectBatchAsync(IReadOnlyList<BatchInfo> batches) => Task.FromResult<BatchInfo?>(null);
+        public Task<List<Course>?> SelectFavoriteCoursesAsync(
+            IReadOnlyList<Course> favorites,
+            IReadOnlyCollection<string>? selectedCourseIds = null)
+        {
+            SelectableCourses = favorites;
+            return Task.FromResult(SelectionResult);
+        }
         public Task<string?> ShowCaptchaAsync(string base64Image) => Task.FromResult<string?>(null);
         public Task ShowMessageAsync(string title, string message) => Task.CompletedTask;
         public Task ShowQueryCoursesAsync() => Task.CompletedTask;

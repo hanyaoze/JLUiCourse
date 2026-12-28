@@ -64,6 +64,7 @@ public partial class App : Application
         services.AddSingleton<IJLUiCourseApi>(provider => provider.GetRequiredService<JLUiCourseApi>());
         services.AddTransient<MainWindowViewModel>();
         services.AddTransient<QueryCourseWindowViewModel>();
+        services.AddTransient<SelectFavoriteCoursesViewModel>();
         services.AddTransient<MainWindow>();
     }
 

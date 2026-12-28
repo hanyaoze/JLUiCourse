@@ -13,6 +13,7 @@ public partial class UserCredentials(IAppPaths paths) : ObservableObject
     private string lastBatchId = string.Empty;
     private bool autoLogin;
     private bool autoSelectBatch;
+    private List<string>? selectedCourseIds;
 
     public string Username
     {
@@ -74,6 +75,18 @@ public partial class UserCredentials(IAppPaths paths) : ObservableObject
         }
     }
 
+    public List<string>? SelectedCourseIds
+    {
+        get => selectedCourseIds;
+        set
+        {
+            if (SetProperty(ref selectedCourseIds, value))
+            {
+                Save();
+            }
+        }
+    }
+
     private void Save()
     {
         var json = JsonConvert.SerializeObject(this, Formatting.Indented);
@@ -101,12 +114,14 @@ public partial class UserCredentials(IAppPaths paths) : ObservableObject
         password = loaded.Password ?? string.Empty;
         lastBatchId = loaded.LastBatchId ?? string.Empty;
         autoSelectBatch = loaded.AutoSelectBatch;
+        selectedCourseIds = loaded.SelectedCourseIds;
 
         OnPropertyChanged(nameof(AutoLogin));
         OnPropertyChanged(nameof(Username));
         OnPropertyChanged(nameof(Password));
         OnPropertyChanged(nameof(LastBatchId));
         OnPropertyChanged(nameof(AutoSelectBatch));
+        OnPropertyChanged(nameof(SelectedCourseIds));
     }
 
     private sealed class UserCredentialsSnapshot
@@ -116,5 +131,6 @@ public partial class UserCredentials(IAppPaths paths) : ObservableObject
         public string? LastBatchId { get; set; }
         public bool AutoLogin { get; set; }
         public bool AutoSelectBatch { get; set; }
+        public List<string>? SelectedCourseIds { get; set; }
     }
 }

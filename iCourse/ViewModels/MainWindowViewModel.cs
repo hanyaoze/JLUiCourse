@@ -19,6 +19,7 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly CourseSelectionModeState selectionMode;
     private readonly Dictionary<string, CourseSelectionStatusItem> statusByCourseId = [];
     private int startInProgress;
+    private int selectCoursesInProgress;
 
     [ObservableProperty]
     private bool canLogin = true;
@@ -47,11 +48,13 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanStartSelection))]
     [NotifyCanExecuteChangedFor(nameof(StartSelectCourseCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SelectCoursesCommand))]
     private bool areAfterLoginButtonsVisible;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanStartSelection))]
     [NotifyCanExecuteChangedFor(nameof(StartSelectCourseCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SelectCoursesCommand))]
     private bool isSelectionRunning;
 
     [ObservableProperty]
@@ -71,6 +74,9 @@ public partial class MainWindowViewModel : ObservableObject
 
     [ObservableProperty]
     private bool isBannerVisible;
+
+    [ObservableProperty]
+    private string selectedCourseSummary = "全部收藏";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsBannerInfo))]
@@ -96,6 +102,9 @@ public partial class MainWindowViewModel : ObservableObject
 
         AutoLogin = credentials.AutoLogin;
         AutoSelectBatch = credentials.AutoSelectBatch;
+        SelectedCourseSummary = credentials.SelectedCourseIds is null
+            ? "全部收藏"
+            : $"已选 {credentials.SelectedCourseIds.Count} 门";
 
         messenger.Register<SetBatchFinishedMessage>(this, BatchSelectionFinished);
         messenger.Register<CourseSelectionRunStartedMessage>(this, CourseSelectionRunStarted);
@@ -139,6 +148,57 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     [RelayCommand(CanExecute = nameof(CanStartSelection))]
+    private async Task SelectCourses()
+    {
+        if (!CanStartSelection || Interlocked.CompareExchange(ref selectCoursesInProgress, 1, 0) != 0)
+        {
+            return;
+        }
+
+        dispatcher.Post(() => ShowBanner("正在读取收藏课程…", SystemBannerSeverity.Info));
+
+        try
+        {
+            var favorites = await api.GetFavoriteCoursesAsync();
+            if (favorites.Count == 0)
+            {
+                dispatcher.Post(() => ShowBanner("收藏中没有可选课程", SystemBannerSeverity.Warning));
+                return;
+            }
+
+            var selected = await dialogs.SelectFavoriteCoursesAsync(
+                favorites,
+                credentials.SelectedCourseIds);
+            if (selected is null)
+            {
+                dispatcher.Post(() => ClearBanner());
+                return;
+            }
+
+            credentials.SelectedCourseIds = selected.Select(course => course.CourseId).ToList();
+            dispatcher.Post(() =>
+            {
+                SelectedCourseSummary = selected.Count == favorites.Count
+                    ? "全部收藏"
+                    : $"已选 {selected.Count}/{favorites.Count} 门";
+                ShowBanner(
+                    $"已设好要抢的 {selected.Count} 门课程，点击「开始选课」即可开抢",
+                    SystemBannerSeverity.Info);
+            });
+        }
+        catch (Exception exception)
+        {
+            dispatcher.Post(() => ShowBanner(
+                $"读取收藏失败：{exception.Message}",
+                SystemBannerSeverity.Error));
+        }
+        finally
+        {
+            Interlocked.Exchange(ref selectCoursesInProgress, 0);
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanStartSelection))]
     private async Task StartSelectCourse()
     {
         if (!CanStartSelection || Interlocked.CompareExchange(ref startInProgress, 1, 0) != 0)
@@ -154,7 +214,32 @@ public partial class MainWindowViewModel : ObservableObject
 
         try
         {
+            var selectedIds = credentials.SelectedCourseIds;
+            if (selectedIds is not null)
+            {
+                var favorites = await api.GetFavoriteCoursesAsync();
+                var selected = favorites
+                    .Where(course => selectedIds.Contains(course.CourseId))
+                    .ToList();
+                if (selected.Count == 0)
+                {
+                    dispatcher.Post(() => ShowBanner(
+                        "所选课程已不在收藏中，请重新选择要抢的课程",
+                        SystemBannerSeverity.Warning));
+                    return;
+                }
+
+                await api.StartSelectClassAsync(selected);
+                return;
+            }
+
             await api.StartSelectClassAsync();
+        }
+        catch (Exception exception)
+        {
+            dispatcher.Post(() => ShowBanner(
+                $"读取收藏失败：{exception.Message}",
+                SystemBannerSeverity.Error));
         }
         finally
         {

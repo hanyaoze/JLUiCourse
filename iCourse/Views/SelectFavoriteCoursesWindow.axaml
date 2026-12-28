@@ -1,0 +1,64 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="iCourse.Views.SelectFavoriteCoursesWindow"
+        Title="选择要抢的课程"
+        Height="520"
+        Width="640"
+        MinHeight="360"
+        MinWidth="520"
+        WindowStartupLocation="CenterOwner"
+        Background="#2E2E2E">
+  <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="14" RowSpacing="10">
+    <StackPanel Grid.Row="0" Spacing="8">
+      <TextBlock Text="勾选本次要抢的课程（默认全选，也可提前选好再卡点开始）"
+                 Foreground="#B8C0CC"
+                 TextWrapping="Wrap" />
+      <TextBox PlaceholderText="按课程名或教师搜索"
+               Text="{Binding SearchText, Mode=TwoWay}" />
+    </StackPanel>
+
+    <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8">
+      <Button Content="全选" Command="{Binding SelectAllCommand}" />
+      <Button Content="全不选" Command="{Binding SelectNoneCommand}" />
+      <Button Content="反选" Command="{Binding InvertSelectionCommand}" />
+      <TextBlock Text="{Binding SelectedCount, StringFormat='已选 {0} 门'}"
+                 Foreground="#71D39A"
+                 VerticalAlignment="Center"
+                 Margin="10,0,0,0" />
+    </StackPanel>
+
+    <ScrollViewer Grid.Row="2"
+                  HorizontalScrollBarVisibility="Disabled"
+                  VerticalScrollBarVisibility="Auto">
+      <ItemsControl ItemsSource="{Binding VisibleItems}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                      Margin="4,4"
+                      Foreground="White">
+              <StackPanel Spacing="2">
+                <TextBlock Text="{Binding Name}" Foreground="White" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding TeacherName}"
+                           Foreground="#B8C0CC"
+                           FontSize="12"
+                           TextWrapping="Wrap" />
+              </StackPanel>
+            </CheckBox>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+
+    <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="12" HorizontalAlignment="Right">
+      <Button Content="取消"
+              Width="92"
+              Command="{Binding CancelCommand}"
+              CommandParameter="{Binding $parent[Window]}" />
+      <Button Content="确定"
+              Width="92"
+              IsEnabled="{Binding CanConfirm}"
+              Command="{Binding ConfirmCommand}"
+              CommandParameter="{Binding $parent[Window]}" />
+    </StackPanel>
+  </Grid>
+</Window>

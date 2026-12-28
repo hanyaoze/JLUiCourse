@@ -23,6 +23,16 @@
             Height="32"
             IsVisible="{Binding CanLogin}"
             Command="{Binding LoginCommand}" />
+    <TextBlock Text="{Binding SelectedCourseSummary, StringFormat='抢课范围：{0}'}"
+               Foreground="#B8C0CC"
+               FontSize="12"
+               TextWrapping="Wrap"
+               IsVisible="{Binding AreAfterLoginButtonsVisible}" />
+    <Button Content="选择要抢的课程"
+            Height="32"
+            IsVisible="{Binding AreAfterLoginButtonsVisible}"
+            IsEnabled="{Binding CanStartSelection}"
+            Command="{Binding SelectCoursesCommand}" />
     <Button Content="开始选课"
             Height="32"
             IsVisible="{Binding AreAfterLoginButtonsVisible}"

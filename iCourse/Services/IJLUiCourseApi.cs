@@ -7,7 +7,8 @@ namespace iCourse.Services;
 public interface IJLUiCourseApi
 {
     Task LoginAsync(string username, string password);
-    Task StartSelectClassAsync();
+    Task<List<Course>> GetFavoriteCoursesAsync();
+    Task StartSelectClassAsync(IReadOnlyList<Course>? selectedCourses = null);
     void StopSelectClass();
     Task<List<Course>> QueryCoursesAsync(int index, int pageMaxSize);
     Task<List<Course>> QueryCoursesAsync(int index, int pageMaxSize, string key);
