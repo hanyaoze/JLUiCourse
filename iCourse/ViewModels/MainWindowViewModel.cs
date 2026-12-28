@@ -106,9 +106,7 @@ public partial class MainWindowViewModel : ObservableObject
 
         AutoLogin = credentials.AutoLogin;
         AutoSelectBatch = credentials.AutoSelectBatch;
-        SelectedCourseSummary = credentials.SelectedCourseIds is null
-            ? "全部收藏"
-            : $"已选 {credentials.SelectedCourseIds.Count} 门";
+        SelectedCourseSummary = "尚未获取课程";
 
         messenger.Register<SetBatchFinishedMessage>(this, BatchSelectionFinished);
         messenger.Register<CourseSelectionRunStartedMessage>(this, CourseSelectionRunStarted);
@@ -183,13 +181,14 @@ public partial class MainWindowViewModel : ObservableObject
             }
 
             credentials.SelectedCourseIds = selected.Select(course => course.CourseId).ToList();
+            api.SetSelectedCourses(selected);
             dispatcher.Post(() =>
             {
                 SelectedCourseSummary = selected.Count == favorites.Count
                     ? "全部收藏"
                     : $"已选 {selected.Count}/{favorites.Count} 门";
                 ShowBanner(
-                    $"已设好要抢的 {selected.Count} 门课程，点击「开始选课」即可开抢",
+                    $"已缓存 {selected.Count} 门课程，开抢时不再拉取列表，直接点「开始选课」即可",
                     SystemBannerSeverity.Info);
             });
         }
@@ -216,27 +215,19 @@ public partial class MainWindowViewModel : ObservableObject
         dispatcher.Post(() =>
         {
             IsSelectionRunning = true;
-            ShowBanner("正在读取收藏课程…", SystemBannerSeverity.Info);
+            ShowBanner("正在开抢…", SystemBannerSeverity.Info);
         });
 
         try
         {
-            var selectedIds = credentials.SelectedCourseIds;
-            if (selectedIds is not null)
+            // 开抢时绝不再请求收藏列表：只使用用户提前获取并缓存的课程。
+            // 若尚未点过「选择要抢的课程」（如刚重启），先提示，不临时拉列表。
+            if (api.GetCachedSelectedCourses() is null &&
+                credentials.SelectedCourseIds is not null)
             {
-                var favorites = await api.GetFavoriteCoursesAsync();
-                var selected = favorites
-                    .Where(course => selectedIds.Contains(course.CourseId))
-                    .ToList();
-                if (selected.Count == 0)
-                {
-                    dispatcher.Post(() => ShowBanner(
-                        "所选课程已不在收藏中，请重新选择要抢的课程",
-                        SystemBannerSeverity.Warning));
-                    return;
-                }
-
-                await api.StartSelectClassAsync(selected);
+                dispatcher.Post(() => ShowBanner(
+                    "重启后需先点「选择要抢的课程」重新获取并缓存课程，开抢不再临时拉列表",
+                    SystemBannerSeverity.Warning));
                 return;
             }
 
@@ -245,7 +236,7 @@ public partial class MainWindowViewModel : ObservableObject
         catch (Exception exception)
         {
             dispatcher.Post(() => ShowBanner(
-                $"读取收藏失败：{exception.Message}",
+                $"选课任务异常：{exception.Message}",
                 SystemBannerSeverity.Error));
         }
         finally

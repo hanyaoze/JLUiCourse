@@ -326,7 +326,7 @@ public sealed class MainWindowViewModelTests
         {
             Assert.True(viewModel.IsSelectionRunning);
             Assert.True(viewModel.IsBannerVisible);
-            Assert.Equal("正在读取收藏课程…", viewModel.BannerText);
+            Assert.Equal("正在开抢…", viewModel.BannerText);
             Assert.Equal(SystemBannerSeverity.Info, viewModel.BannerSeverity);
             Assert.True(viewModel.IsBannerInfo);
 
@@ -399,6 +399,7 @@ public sealed class MainWindowViewModelTests
         Assert.Equal(["c1", "c3"], credentials.SelectedCourseIds);
         Assert.Equal("已选 2/3 门", viewModel.SelectedCourseSummary);
         Assert.Equal(3, dialogs.SelectableCourses?.Count);
+        Assert.Equal(["c1", "c3"], api.CachedSelectedCourses?.Select(c => c.CourseId));
     }
 
     [Fact]
@@ -414,15 +415,16 @@ public sealed class MainWindowViewModelTests
         await viewModel.SelectCoursesCommand.ExecuteAsync(null);
 
         Assert.Null(credentials.SelectedCourseIds);
-        Assert.Equal("全部收藏", viewModel.SelectedCourseSummary);
+        Assert.Equal("尚未获取课程", viewModel.SelectedCourseSummary);
+        Assert.Null(api.CachedSelectedCourses);
         Assert.False(viewModel.IsBannerVisible);
     }
 
     [Fact]
-    public async Task StartWithSelectedCourses_OnlyPassesChosenSubsetToEngine()
+    public async Task StartWithCachedCourses_DoesNotFetchFavoritesAtStart()
     {
         var api = new FakeApi();
-        api.Favorites.AddRange([Course("c1", "课程1"), Course("c2", "课程2"), Course("c3", "课程3")]);
+        api.SetSelectedCourses([Course("c2", "课程2")]);
         var credentials = CreateCredentials(["c2"]);
         var (viewModel, messenger, _) = CreateViewModel(api: api, credentials: credentials);
         messenger.Send(new SetBatchFinishedMessage(new BatchInfo { batchId = "batch" }));
@@ -430,8 +432,8 @@ public sealed class MainWindowViewModelTests
         await viewModel.StartSelectCourseCommand.ExecuteAsync(null);
 
         Assert.Equal(1, api.StartCallCount);
-        var selected = Assert.Single(api.LastSelectedCourses!);
-        Assert.Equal("c2", selected.CourseId);
+        Assert.Equal(0, api.FavoriteFetchCount);
+        Assert.Equal("c2", Assert.Single(api.CachedSelectedCourses!).CourseId);
     }
 
     [Fact]
@@ -448,18 +450,19 @@ public sealed class MainWindowViewModelTests
     }
 
     [Fact]
-    public async Task StartWithStaleSelection_WarnsAndDoesNotStart()
+    public async Task StartAfterRestartWithoutCache_WarnsAndDoesNotFetchFavorites()
     {
         var api = new FakeApi();
         api.Favorites.Add(Course("c1", "课程1"));
-        var credentials = CreateCredentials(["gone"]);
+        var credentials = CreateCredentials(["c1"]);
         var (viewModel, messenger, _) = CreateViewModel(api: api, credentials: credentials);
         messenger.Send(new SetBatchFinishedMessage(new BatchInfo { batchId = "batch" }));
 
         await viewModel.StartSelectCourseCommand.ExecuteAsync(null);
 
         Assert.Equal(0, api.StartCallCount);
-        Assert.Contains("不在收藏中", viewModel.BannerText);
+        Assert.Equal(0, api.FavoriteFetchCount);
+        Assert.Contains("重新获取并缓存课程", viewModel.BannerText);
         Assert.False(viewModel.IsSelectionRunning);
     }
 
@@ -542,12 +545,20 @@ public sealed class MainWindowViewModelTests
 
         public int StartCallCount { get; private set; }
         public int StopCallCount { get; private set; }
+        public int FavoriteFetchCount { get; private set; }
         public List<Course> Favorites { get; } = [];
         public IReadOnlyList<Course>? LastSelectedCourses { get; private set; }
+        public IReadOnlyList<Course>? CachedSelectedCourses { get; private set; }
 
         public Task AddToFavoritesAsync(Course course) => Task.CompletedTask;
         public Task LoginAsync(string username, string password) => Task.CompletedTask;
-        public Task<List<Course>> GetFavoriteCoursesAsync() => Task.FromResult(Favorites);
+        public void SetSelectedCourses(IReadOnlyList<Course> courses) => CachedSelectedCourses = courses.ToList();
+        public IReadOnlyList<Course>? GetCachedSelectedCourses() => CachedSelectedCourses;
+        public Task<List<Course>> GetFavoriteCoursesAsync()
+        {
+            FavoriteFetchCount++;
+            return Task.FromResult(Favorites);
+        }
         public Task<List<Course>> QueryCoursesAsync(int index, int pageMaxSize) => Task.FromResult(new List<Course>());
         public Task<List<Course>> QueryCoursesAsync(int index, int pageMaxSize, string key) => Task.FromResult(new List<Course>());
         public Task SetBatchIdAsync(BatchInfo batch) => Task.CompletedTask;

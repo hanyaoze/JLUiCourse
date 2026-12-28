@@ -27,6 +27,7 @@ public class JLUiCourseApi(
     private string token = string.Empty;
     private BatchInfo batch = null!;
     private readonly CourseSelectionRunGuard runGuard = new();
+    private List<Course>? cachedSelectedCourses;
 
     private async Task<string> FetchCaptchaAsync()
     {
@@ -112,6 +113,7 @@ public class JLUiCourseApi(
         if (json["code"]?.ToObject<int>() == 200)
         {
             this.batch = batch;
+            cachedSelectedCourses = null;
             credentials.LastBatchId = batch.batchId;
             logger.WriteLine("选课批次设置成功");
             logger.WriteLine("已选批次:" + batch.batchName);
@@ -137,6 +139,13 @@ public class JLUiCourseApi(
         return await FetchFavoriteCoursesAsync(CancellationToken.None);
     }
 
+    public void SetSelectedCourses(IReadOnlyList<Course> courses)
+    {
+        cachedSelectedCourses = courses.ToList();
+    }
+
+    public IReadOnlyList<Course>? GetCachedSelectedCourses() => cachedSelectedCourses;
+
     public async Task StartSelectClassAsync(IReadOnlyList<Course>? selectedCourses = null)
     {
         if (!runGuard.TryBegin(out var runToken))
@@ -150,9 +159,13 @@ public class JLUiCourseApi(
         var wasCancelled = false;
         try
         {
+            // 开抢时优先使用用户提前获取并缓存的课程，绝不在开抢瞬间重拉收藏列表；
+            // KeepOnline 对 xsxk/sc/clazz/list 的保活也不写缓存，只用于维持会话。
             var courses = selectedCourses is not null
                 ? selectedCourses.ToList()
-                : await FetchFavoriteCoursesAsync(runToken);
+                : cachedSelectedCourses is not null
+                    ? cachedSelectedCourses.ToList()
+                    : await FetchFavoriteCoursesAsync(runToken);
             runToken.ThrowIfCancellationRequested();
 
             if (courses.Count == 0)

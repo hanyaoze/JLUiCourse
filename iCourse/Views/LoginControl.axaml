@@ -36,6 +36,7 @@
             Height="32"
             IsVisible="{Binding AreAfterLoginButtonsVisible}"
             IsEnabled="{Binding CanStartSelection}"
+            ToolTip.Tip="提前获取并缓存收藏课程，选好后开抢时不再请求列表，只用缓存直接抢课。建议开抢前几分钟点此选好。"
             Command="{Binding SelectCoursesCommand}" />
     <Button Content="开始选课"
             Height="32"
