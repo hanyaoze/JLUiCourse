@@ -55,6 +55,7 @@ public partial class App : Application
         services.AddSingleton<IMessenger>(WeakReferenceMessenger.Default);
         services.AddSingleton<Logger>();
         services.AddSingleton<UserCredentials>();
+        services.AddSingleton<FavoriteCoursesCache>();
         services.AddSingleton(new CourseSelectionOptions());
         services.AddSingleton<CourseSelectionModeState>();
         services.AddSingleton<CourseSelectionResponseClassifier>();

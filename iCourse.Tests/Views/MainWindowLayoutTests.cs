@@ -119,6 +119,11 @@ public sealed class MainWindowLayoutTests
         Assert.Equal("{Binding AreAfterLoginButtonsVisible}", Attribute(select, "IsVisible"));
         Assert.Equal("{Binding CanStartSelection}", Attribute(select, "IsEnabled"));
         Assert.Equal("{Binding SelectCoursesCommand}", Attribute(select, "Command"));
+
+        var compare = Button(buttons, "对比两次缓存");
+        Assert.Equal("{Binding AreAfterLoginButtonsVisible}", Attribute(compare, "IsVisible"));
+        Assert.Equal("{Binding CanStartSelection}", Attribute(compare, "IsEnabled"));
+        Assert.Equal("{Binding CompareCachedFavoritesCommand}", Attribute(compare, "Command"));
         Assert.Contains(
             document.Descendants().SelectMany(element => element.Attributes()),
             attribute => attribute.Value.Contains("CachedFavoriteSummary"));

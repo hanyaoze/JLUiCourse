@@ -18,7 +18,8 @@ public class JLUiCourseApi(
     IDialogService dialogs,
     IAppLifetime lifetime,
     CourseSelectionEngine selectionEngine,
-    IMessenger messenger) : IJLUiCourseApi
+    IMessenger messenger,
+    FavoriteCoursesCache cache) : IJLUiCourseApi
 {
     private Http client = null!;
     private string username = string.Empty;
@@ -27,7 +28,6 @@ public class JLUiCourseApi(
     private string token = string.Empty;
     private BatchInfo batch = null!;
     private readonly CourseSelectionRunGuard runGuard = new();
-    private List<Course>? cachedFavoriteCourses;
     private List<Course>? cachedSelectedCourses;
 
     private async Task<string> FetchCaptchaAsync()
@@ -113,9 +113,14 @@ public class JLUiCourseApi(
         var json = JObject.Parse(response);
         if (json["code"]?.ToObject<int>() == 200)
         {
+            var batchChanged = !string.Equals(cache.BatchId, batch.batchId, StringComparison.Ordinal);
             this.batch = batch;
-            cachedFavoriteCourses = null;
             cachedSelectedCourses = null;
+            if (batchChanged)
+            {
+                cache.Clear(batch.batchId);
+            }
+
             credentials.LastBatchId = batch.batchId;
             logger.WriteLine("选课批次设置成功");
             logger.WriteLine("已选批次:" + batch.batchName);
@@ -134,16 +139,44 @@ public class JLUiCourseApi(
         await client.HttpGetAsync("xsxk/elective/grablessons?batchId=" + batch.batchId);
         messenger.Send(new SetBatchFinishedMessage(batch));
         KeepOnline();
+        _ = RefreshFavoritesCacheOnceAsync();
+    }
+
+    /// <summary>
+    /// 登录/设批次成功后自动拉取一次收藏作为新缓存；失败或空列表时沿用上一次缓存。
+    /// 每次成功都会把旧缓存推入 Previous，供「对比两次缓存」验证 secretVal 是否变化。
+    /// </summary>
+    private async Task RefreshFavoritesCacheOnceAsync()
+    {
+        try
+        {
+            var favorites = await FetchFavoriteCoursesAsync(CancellationToken.None);
+            if (favorites.Count > 0)
+            {
+                cache.Push(batch.batchId, favorites);
+                logger.WriteLine($"自动刷新收藏缓存：{favorites.Count} 门");
+            }
+            else
+            {
+                logger.WriteLine("自动刷新收藏为空，沿用上一次缓存");
+            }
+        }
+        catch (Exception exception)
+        {
+            logger.WriteLine($"自动刷新收藏失败，沿用上一次缓存：{exception.Message}");
+        }
     }
 
     public async Task<List<Course>> GetFavoriteCoursesAsync()
     {
         var favorites = await FetchFavoriteCoursesAsync(CancellationToken.None);
-        cachedFavoriteCourses = favorites.ToList();
+        cache.Push(batch.batchId, favorites);
         return favorites;
     }
 
-    public IReadOnlyList<Course>? GetCachedFavoriteCourses() => cachedFavoriteCourses;
+    public IReadOnlyList<Course>? GetCachedFavoriteCourses() => cache.Current;
+
+    public FavoriteCacheComparison CompareFavoriteCaches() => cache.Compare();
 
     public void SetSelectedCourses(IReadOnlyList<Course> courses)
     {

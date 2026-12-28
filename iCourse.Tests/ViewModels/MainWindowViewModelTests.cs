@@ -496,6 +496,56 @@ public sealed class MainWindowViewModelTests
     }
 
     [Fact]
+    public async Task CompareCachedFavorites_ShowsChangedDetails()
+    {
+        var comparison = new FavoriteCacheComparison(
+            true, true, 1, 1, 0, 0,
+            [new SecretValChange("c1", "课程1", "old-secret", "new-secret")]);
+        var api = new FakeApi { ComparisonResult = comparison };
+        var dialogs = new FakeDialogService();
+        var (viewModel, messenger, _) = CreateViewModel(api: api, dialogs: dialogs);
+        messenger.Send(new SetBatchFinishedMessage(new BatchInfo { batchId = "batch" }));
+
+        await viewModel.CompareCachedFavoritesCommand.ExecuteAsync(null);
+
+        Assert.Equal("两次缓存 secretVal 对比", dialogs.LastMessageTitle);
+        Assert.Contains("secretVal 变化 1 门", dialogs.LastMessageBody);
+        Assert.Contains("课程1", dialogs.LastMessageBody);
+        Assert.Contains("old-secret", dialogs.LastMessageBody);
+        Assert.Contains("new-secret", dialogs.LastMessageBody);
+    }
+
+    [Fact]
+    public async Task CompareCachedFavorites_AllSameShowsUnchanged()
+    {
+        var comparison = new FavoriteCacheComparison(true, true, 2, 0, 0, 0, []);
+        var api = new FakeApi { ComparisonResult = comparison };
+        var dialogs = new FakeDialogService();
+        var (viewModel, messenger, _) = CreateViewModel(api: api, dialogs: dialogs);
+        messenger.Send(new SetBatchFinishedMessage(new BatchInfo { batchId = "batch" }));
+
+        await viewModel.CompareCachedFavoritesCommand.ExecuteAsync(null);
+
+        Assert.Contains("完全一致", dialogs.LastMessageBody);
+        Assert.Contains("重登后未变化", dialogs.LastMessageBody);
+    }
+
+    [Fact]
+    public async Task CompareCachedFavorites_CanBeCalledRepeatedly()
+    {
+        var comparison = new FavoriteCacheComparison(true, true, 2, 0, 0, 0, []);
+        var api = new FakeApi { ComparisonResult = comparison };
+        var dialogs = new FakeDialogService();
+        var (viewModel, messenger, _) = CreateViewModel(api: api, dialogs: dialogs);
+        messenger.Send(new SetBatchFinishedMessage(new BatchInfo { batchId = "batch" }));
+
+        await viewModel.CompareCachedFavoritesCommand.ExecuteAsync(null);
+        await viewModel.CompareCachedFavoritesCommand.ExecuteAsync(null);
+
+        Assert.Contains("完全一致", dialogs.LastMessageBody);
+    }
+
+    [Fact]
     public async Task StartWithCachedCourses_DoesNotFetchFavoritesAtStart()
     {
         var api = new FakeApi();
@@ -631,6 +681,9 @@ public sealed class MainWindowViewModelTests
         public void SetSelectedCourses(IReadOnlyList<Course> courses) => CachedSelectedCourses = courses.ToList();
         public IReadOnlyList<Course>? GetCachedSelectedCourses() => CachedSelectedCourses;
         public IReadOnlyList<Course>? GetCachedFavoriteCourses() => CachedFavoriteCourses;
+        public FavoriteCacheComparison ComparisonResult { get; set; } =
+            new(false, false, 0, 0, 0, 0, []);
+        public FavoriteCacheComparison CompareFavoriteCaches() => ComparisonResult;
         public Task<List<Course>> GetFavoriteCoursesAsync()
         {
             FavoriteFetchCount++;
@@ -668,6 +721,8 @@ public sealed class MainWindowViewModelTests
     {
         public IReadOnlyList<Course>? SelectableCourses { get; set; }
         public List<Course>? SelectionResult { get; set; }
+        public string? LastMessageTitle { get; private set; }
+        public string? LastMessageBody { get; private set; }
 
         public Task<BatchInfo?> SelectBatchAsync(IReadOnlyList<BatchInfo> batches) => Task.FromResult<BatchInfo?>(null);
         public Task<List<Course>?> SelectFavoriteCoursesAsync(
@@ -678,7 +733,12 @@ public sealed class MainWindowViewModelTests
             return Task.FromResult(SelectionResult);
         }
         public Task<string?> ShowCaptchaAsync(string base64Image) => Task.FromResult<string?>(null);
-        public Task ShowMessageAsync(string title, string message) => Task.CompletedTask;
+        public Task ShowMessageAsync(string title, string message)
+        {
+            LastMessageTitle = title;
+            LastMessageBody = message;
+            return Task.CompletedTask;
+        }
         public Task ShowQueryCoursesAsync() => Task.CompletedTask;
     }
 }

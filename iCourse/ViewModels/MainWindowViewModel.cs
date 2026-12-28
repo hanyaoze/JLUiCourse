@@ -21,6 +21,7 @@ public partial class MainWindowViewModel : ObservableObject
     private int startInProgress;
     private int selectCoursesInProgress;
     private int cacheFavoritesInProgress;
+    private int compareCachesInProgress;
 
     [ObservableProperty]
     private bool canLogin = true;
@@ -54,6 +55,7 @@ public partial class MainWindowViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(StartSelectCourseCommand))]
     [NotifyCanExecuteChangedFor(nameof(SelectCoursesCommand))]
     [NotifyCanExecuteChangedFor(nameof(CacheFavoriteCoursesCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CompareCachedFavoritesCommand))]
     private bool areAfterLoginButtonsVisible;
 
     [ObservableProperty]
@@ -61,6 +63,7 @@ public partial class MainWindowViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(StartSelectCourseCommand))]
     [NotifyCanExecuteChangedFor(nameof(SelectCoursesCommand))]
     [NotifyCanExecuteChangedFor(nameof(CacheFavoriteCoursesCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CompareCachedFavoritesCommand))]
     private bool isSelectionRunning;
 
     [ObservableProperty]
@@ -196,6 +199,48 @@ public partial class MainWindowViewModel : ObservableObject
         {
             Interlocked.Exchange(ref cacheFavoritesInProgress, 0);
         }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanStartSelection))]
+    private async Task CompareCachedFavorites()
+    {
+        if (!CanStartSelection || Interlocked.CompareExchange(ref compareCachesInProgress, 1, 0) != 0)
+        {
+            return;
+        }
+
+        try
+        {
+            var comparison = api.CompareFavoriteCaches();
+            var message = FormatCacheComparison(comparison);
+            await dialogs.ShowMessageAsync("两次缓存 secretVal 对比", message);
+        }
+        finally
+        {
+            Interlocked.Exchange(ref compareCachesInProgress, 0);
+        }
+    }
+
+    internal static string FormatCacheComparison(FavoriteCacheComparison comparison)
+    {
+        if (!comparison.HasPrevious || !comparison.HasCurrent)
+        {
+            return "还没有两次缓存可对比。请先缓存收藏课程，并重新登录一次（会自动刷新缓存），再点此按钮查看两次 secretVal 是否一致。";
+        }
+
+        var header = comparison.AllSame
+            ? $"两次缓存的 secretVal 完全一致（共 {comparison.MatchCount} 门），重登后未变化。"
+            : $"一次一致 {comparison.MatchCount} 门，secretVal 变化 {comparison.ChangedCount} 门，" +
+              $"仅上次有 {comparison.OnlyPreviousCount} 门，仅本次有 {comparison.OnlyCurrentCount} 门。";
+
+        if (comparison.ChangedCount == 0)
+        {
+            return header;
+        }
+
+        var lines = comparison.Changes.Select(change =>
+            $"• {change.Name}：上次 {change.PreviousSecretVal} → 本次 {change.CurrentSecretVal}");
+        return header + "\n\n变化明细：\n" + string.Join("\n", lines);
     }
 
     [RelayCommand(CanExecute = nameof(CanStartSelection))]

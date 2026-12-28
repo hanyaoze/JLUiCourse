@@ -9,6 +9,7 @@ public interface IJLUiCourseApi
     Task LoginAsync(string username, string password);
     Task<List<Course>> GetFavoriteCoursesAsync();
     IReadOnlyList<Course>? GetCachedFavoriteCourses();
+    FavoriteCacheComparison CompareFavoriteCaches();
     void SetSelectedCourses(IReadOnlyList<Course> courses);
     IReadOnlyList<Course>? GetCachedSelectedCourses();
     Task StartSelectClassAsync(IReadOnlyList<Course>? selectedCourses = null);

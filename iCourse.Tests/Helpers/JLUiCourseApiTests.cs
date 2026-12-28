@@ -116,10 +116,7 @@ public sealed class JLUiCourseApiTests
         var handler = new StaticResponseHandler("{\"code\":200}");
         using var fixture = CreateFixture(handler);
         fixture.Api.SetSelectedCourses([new Course { CourseId = "c1", Name = "课程1" }]);
-        SetPrivateField(fixture.Api, "cachedFavoriteCourses", new List<Course>
-        {
-            new() { CourseId = "c1", Name = "课程1" }
-        });
+        fixture.Cache.Push("batch", [new Course { CourseId = "c1", Name = "课程1", SecretVal = "s1" }]);
         Assert.NotNull(fixture.Api.GetCachedSelectedCourses());
         Assert.NotNull(fixture.Api.GetCachedFavoriteCourses());
 
@@ -127,6 +124,18 @@ public sealed class JLUiCourseApiTests
 
         Assert.Null(fixture.Api.GetCachedSelectedCourses());
         Assert.Null(fixture.Api.GetCachedFavoriteCourses());
+    }
+
+    [Fact]
+    public async Task SetBatchIdAsync_SameBatchPreservesCachedCourses()
+    {
+        var handler = new StaticResponseHandler("{\"code\":200}");
+        using var fixture = CreateFixture(handler);
+        fixture.Cache.Push("batch", [new Course { CourseId = "c1", Name = "课程1", SecretVal = "s1" }]);
+
+        await fixture.Api.SetBatchIdAsync(new BatchInfo { batchId = "batch" });
+
+        Assert.Equal("c1", Assert.Single(fixture.Api.GetCachedFavoriteCourses()!).CourseId);
     }
 
     private static ApiFixture CreateFixture(HttpMessageHandler handler)
@@ -137,6 +146,7 @@ public sealed class JLUiCourseApiTests
         var logger = new Logger(paths);
         logger.Initialize();
         var messenger = new StrongReferenceMessenger();
+        var cache = new FavoriteCoursesCache(paths);
         var api = new JLUiCourseApi(
             logger,
             new UserCredentials(paths),
@@ -146,12 +156,13 @@ public sealed class JLUiCourseApiTests
                 new CourseSelectionResponseClassifier(),
                 new AggressiveCourseSelectionDelay(),
                 new CourseSelectionOptions()),
-            messenger);
+            messenger,
+            cache);
         var http = new Http(TimeSpan.FromSeconds(5), logger, handler);
         SetPrivateField(api, "client", http);
         SetPrivateField(api, "token", "test-token");
         SetPrivateField(api, "batch", new BatchInfo { batchId = "batch" });
-        return new ApiFixture(api, http, logger, messenger);
+        return new ApiFixture(api, http, logger, messenger, cache);
     }
 
     private static void SetPrivateField<T>(JLUiCourseApi api, string name, T value)
@@ -174,9 +185,11 @@ public sealed class JLUiCourseApiTests
             JLUiCourseApi api,
             Http http,
             Logger logger,
-            IMessenger messenger)
+            IMessenger messenger,
+            FavoriteCoursesCache cache)
         {
             Api = api;
+            Cache = cache;
             this.http = http;
             this.logger = logger;
             this.messenger = messenger;
@@ -204,6 +217,8 @@ public sealed class JLUiCourseApiTests
         }
 
         public JLUiCourseApi Api { get; }
+
+        public FavoriteCoursesCache Cache { get; }
 
         public ConcurrentQueue<SystemBannerMessage> Banners { get; } = new();
 

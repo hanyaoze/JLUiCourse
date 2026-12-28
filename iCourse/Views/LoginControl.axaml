@@ -49,6 +49,12 @@
             IsEnabled="{Binding CanStartSelection}"
             ToolTip.Tip="纯本地从已缓存的收藏中勾选要抢的课程，不联网，可反复修改；需先点「缓存收藏课程」。"
             Command="{Binding SelectCoursesCommand}" />
+    <Button Content="对比两次缓存"
+            Height="32"
+            IsVisible="{Binding AreAfterLoginButtonsVisible}"
+            IsEnabled="{Binding CanStartSelection}"
+            ToolTip.Tip="对比上一次缓存与本次缓存中各门课的 secretVal 是否一致，用于验证重新登录后令牌是否变化。"
+            Command="{Binding CompareCachedFavoritesCommand}" />
     <Button Content="开始选课"
             Height="32"
             IsVisible="{Binding AreAfterLoginButtonsVisible}"
