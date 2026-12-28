@@ -84,6 +84,20 @@ public sealed class MainWindowLayoutTests
     }
 
     [Fact]
+    public void MessageWindow_IsScrollableAndResizableForLongComparison()
+    {
+        var document = LoadView("MessageWindow.axaml");
+        var window = Assert.IsType<XElement>(document.Root);
+
+        Assert.Equal("True", Attribute(window, "CanResize"));
+        Assert.NotNull(AttributeOrDefault(window, "MinHeight"));
+        Assert.Contains(
+            document.Descendants(),
+            element => element.Name.LocalName == "ScrollViewer" &&
+                Attribute(element, "VerticalScrollBarVisibility") == "Auto");
+    }
+
+    [Fact]
     public void LoginControl_ExposesStartStopAndQueryActions()
     {
         var document = LoadView("LoginControl.axaml");

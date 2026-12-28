@@ -240,8 +240,12 @@ public partial class MainWindowViewModel : ObservableObject
 
         var lines = comparison.Changes.Select(change =>
             $"• {change.Name}：上次 {change.PreviousSecretVal} → 本次 {change.CurrentSecretVal}");
-        return header + "\n\n变化明细：\n" + string.Join("\n", lines);
+        return header + "\n\n变化明细：\n" + string.Join("\n", lines) + NoteFooter;
     }
+
+    private const string NoteFooter =
+        "\n\n注：对比的是最近两次写入的缓存（登录自动刷新、手动缓存或重启后恢复都会产生新快照）。" +
+        "值变化不代表旧 secretVal 已失效，是否有效以实际抢课结果为准。";
 
     [RelayCommand(CanExecute = nameof(CanStartSelection))]
     private async Task SelectCourses()

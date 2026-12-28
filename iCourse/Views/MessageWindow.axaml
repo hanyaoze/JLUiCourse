@@ -1,16 +1,22 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="iCourse.Views.MessageWindow"
-        Width="360"
-        Height="180"
-        CanResize="False"
+        Width="560"
+        Height="420"
+        MinWidth="360"
+        MinHeight="220"
+        CanResize="True"
         WindowStartupLocation="CenterOwner"
         Title="{Binding Title}"
         Background="#1F1F1F">
   <Grid RowDefinitions="*,Auto" Margin="20">
-    <TextBlock Text="{Binding Message}"
-               Foreground="White"
-               TextWrapping="Wrap" />
+    <ScrollViewer Grid.Row="0"
+                  HorizontalScrollBarVisibility="Disabled"
+                  VerticalScrollBarVisibility="Auto">
+      <TextBlock Text="{Binding Message}"
+                 Foreground="White"
+                 TextWrapping="Wrap" />
+    </ScrollViewer>
     <Button Grid.Row="1"
             Content="确定"
             Width="100"

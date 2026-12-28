@@ -513,6 +513,7 @@ public sealed class MainWindowViewModelTests
         Assert.Contains("课程1", dialogs.LastMessageBody);
         Assert.Contains("old-secret", dialogs.LastMessageBody);
         Assert.Contains("new-secret", dialogs.LastMessageBody);
+        Assert.Contains("值变化不代表旧 secretVal 已失效", dialogs.LastMessageBody);
     }
 
     [Fact]
