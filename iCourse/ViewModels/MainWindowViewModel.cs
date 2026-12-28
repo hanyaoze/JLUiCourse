@@ -206,36 +206,43 @@ public partial class MainWindowViewModel : ObservableObject
             return;
         }
 
-        // 纯本地：只从已缓存的收藏里勾选，绝不再请求收藏列表。
-        var favorites = api.GetCachedFavoriteCourses();
-        if (favorites is null || favorites.Count == 0)
+        try
         {
-            dispatcher.Post(() => ShowBanner(
-                "请先点「缓存收藏课程」获取收藏列表，再挑选要抢的课程",
-                SystemBannerSeverity.Warning));
-            return;
-        }
+            // 纯本地：只从已缓存的收藏里勾选，绝不再请求收藏列表。
+            var favorites = api.GetCachedFavoriteCourses();
+            if (favorites is null || favorites.Count == 0)
+            {
+                dispatcher.Post(() => ShowBanner(
+                    "请先点「缓存收藏课程」获取收藏列表，再挑选要抢的课程",
+                    SystemBannerSeverity.Warning));
+                return;
+            }
 
-        var selected = await dialogs.SelectFavoriteCoursesAsync(
-            favorites,
-            credentials.SelectedCourseIds);
-        if (selected is null)
-        {
-            dispatcher.Post(() => ClearBanner());
-            return;
-        }
+            var selected = await dialogs.SelectFavoriteCoursesAsync(
+                favorites,
+                credentials.SelectedCourseIds);
+            if (selected is null)
+            {
+                dispatcher.Post(() => ClearBanner());
+                return;
+            }
 
-        credentials.SelectedCourseIds = selected.Select(course => course.CourseId).ToList();
-        api.SetSelectedCourses(selected);
-        dispatcher.Post(() =>
+            credentials.SelectedCourseIds = selected.Select(course => course.CourseId).ToList();
+            api.SetSelectedCourses(selected);
+            dispatcher.Post(() =>
+            {
+                SelectedCourseSummary = selected.Count == favorites.Count
+                    ? "全部收藏"
+                    : $"已选 {selected.Count}/{favorites.Count} 门";
+                ShowBanner(
+                    $"已选 {selected.Count} 门课程，开抢时不再拉取列表，直接点「开始选课」即可",
+                    SystemBannerSeverity.Info);
+            });
+        }
+        finally
         {
-            SelectedCourseSummary = selected.Count == favorites.Count
-                ? "全部收藏"
-                : $"已选 {selected.Count}/{favorites.Count} 门";
-            ShowBanner(
-                $"已选 {selected.Count} 门课程，开抢时不再拉取列表，直接点「开始选课」即可",
-                SystemBannerSeverity.Info);
-        });
+            Interlocked.Exchange(ref selectCoursesInProgress, 0);
+        }
     }
 
     [RelayCommand(CanExecute = nameof(CanStartSelection))]

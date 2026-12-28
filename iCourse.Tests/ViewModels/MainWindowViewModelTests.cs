@@ -454,6 +454,48 @@ public sealed class MainWindowViewModelTests
     }
 
     [Fact]
+    public async Task SelectCourses_CanBeRepeatedAfterConfirm()
+    {
+        var api = new FakeApi();
+        api.Favorites.AddRange([Course("c1", "课程1"), Course("c2", "课程2")]);
+        var dialogs = new FakeDialogService
+        {
+            SelectionResult = [api.Favorites[0]]
+        };
+        var credentials = CreateCredentials();
+        var (viewModel, messenger, _) = CreateViewModel(api: api, dialogs: dialogs, credentials: credentials);
+        messenger.Send(new SetBatchFinishedMessage(new BatchInfo { batchId = "batch" }));
+
+        await viewModel.CacheFavoriteCoursesCommand.ExecuteAsync(null);
+        await viewModel.SelectCoursesCommand.ExecuteAsync(null);
+        dialogs.SelectionResult = [api.Favorites[1]];
+        await viewModel.SelectCoursesCommand.ExecuteAsync(null);
+
+        Assert.Equal(["c2"], credentials.SelectedCourseIds);
+        Assert.Equal("已选 1/2 门", viewModel.SelectedCourseSummary);
+    }
+
+    [Fact]
+    public async Task SelectCourses_AfterEarlyFailedClick_WorksOnceCached()
+    {
+        var api = new FakeApi();
+        api.Favorites.Add(Course("c1", "课程1"));
+        var dialogs = new FakeDialogService();
+        var credentials = CreateCredentials();
+        var (viewModel, messenger, _) = CreateViewModel(api: api, dialogs: dialogs, credentials: credentials);
+        messenger.Send(new SetBatchFinishedMessage(new BatchInfo { batchId = "batch" }));
+
+        // 未缓存先点一次（提示后返回），随后缓存再选，应能正常弹出并选择
+        await viewModel.SelectCoursesCommand.ExecuteAsync(null);
+        await viewModel.CacheFavoriteCoursesCommand.ExecuteAsync(null);
+        dialogs.SelectionResult = [api.Favorites[0]];
+        await viewModel.SelectCoursesCommand.ExecuteAsync(null);
+
+        Assert.Equal(["c1"], credentials.SelectedCourseIds);
+        Assert.Equal(1, api.FavoriteFetchCount);
+    }
+
+    [Fact]
     public async Task StartWithCachedCourses_DoesNotFetchFavoritesAtStart()
     {
         var api = new FakeApi();
