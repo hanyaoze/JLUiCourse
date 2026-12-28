@@ -27,16 +27,27 @@
             Height="32"
             IsVisible="{Binding CanLogin}"
             Command="{Binding LoginCommand}" />
+    <TextBlock Text="{Binding CachedFavoriteSummary, StringFormat='收藏缓存：{0}'}"
+               Foreground="#B8C0CC"
+               FontSize="12"
+               TextWrapping="Wrap"
+               IsVisible="{Binding AreAfterLoginButtonsVisible}" />
     <TextBlock Text="{Binding SelectedCourseSummary, StringFormat='抢课范围：{0}'}"
                Foreground="#B8C0CC"
                FontSize="12"
                TextWrapping="Wrap"
                IsVisible="{Binding AreAfterLoginButtonsVisible}" />
+    <Button Content="缓存收藏课程"
+            Height="32"
+            IsVisible="{Binding AreAfterLoginButtonsVisible}"
+            IsEnabled="{Binding CanStartSelection}"
+            ToolTip.Tip="提前几分钟点一次，联网把收藏课程完整缓存到内存；之后挑选课程与开抢都不再请求列表。"
+            Command="{Binding CacheFavoriteCoursesCommand}" />
     <Button Content="选择要抢的课程"
             Height="32"
             IsVisible="{Binding AreAfterLoginButtonsVisible}"
             IsEnabled="{Binding CanStartSelection}"
-            ToolTip.Tip="提前获取并缓存收藏课程，选好后开抢时不再请求列表，只用缓存直接抢课。建议开抢前几分钟点此选好。"
+            ToolTip.Tip="纯本地从已缓存的收藏中勾选要抢的课程，不联网，可反复修改；需先点「缓存收藏课程」。"
             Command="{Binding SelectCoursesCommand}" />
     <Button Content="开始选课"
             Height="32"

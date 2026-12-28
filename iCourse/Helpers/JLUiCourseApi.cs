@@ -27,6 +27,7 @@ public class JLUiCourseApi(
     private string token = string.Empty;
     private BatchInfo batch = null!;
     private readonly CourseSelectionRunGuard runGuard = new();
+    private List<Course>? cachedFavoriteCourses;
     private List<Course>? cachedSelectedCourses;
 
     private async Task<string> FetchCaptchaAsync()
@@ -113,6 +114,7 @@ public class JLUiCourseApi(
         if (json["code"]?.ToObject<int>() == 200)
         {
             this.batch = batch;
+            cachedFavoriteCourses = null;
             cachedSelectedCourses = null;
             credentials.LastBatchId = batch.batchId;
             logger.WriteLine("选课批次设置成功");
@@ -136,8 +138,12 @@ public class JLUiCourseApi(
 
     public async Task<List<Course>> GetFavoriteCoursesAsync()
     {
-        return await FetchFavoriteCoursesAsync(CancellationToken.None);
+        var favorites = await FetchFavoriteCoursesAsync(CancellationToken.None);
+        cachedFavoriteCourses = favorites.ToList();
+        return favorites;
     }
+
+    public IReadOnlyList<Course>? GetCachedFavoriteCourses() => cachedFavoriteCourses;
 
     public void SetSelectedCourses(IReadOnlyList<Course> courses)
     {

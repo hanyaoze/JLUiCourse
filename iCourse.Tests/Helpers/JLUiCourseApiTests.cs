@@ -111,16 +111,22 @@ public sealed class JLUiCourseApiTests
     }
 
     [Fact]
-    public async Task SetBatchIdAsync_SuccessInvalidatesCachedSelectedCourses()
+    public async Task SetBatchIdAsync_SuccessInvalidatesCachedCourses()
     {
         var handler = new StaticResponseHandler("{\"code\":200}");
         using var fixture = CreateFixture(handler);
         fixture.Api.SetSelectedCourses([new Course { CourseId = "c1", Name = "课程1" }]);
+        SetPrivateField(fixture.Api, "cachedFavoriteCourses", new List<Course>
+        {
+            new() { CourseId = "c1", Name = "课程1" }
+        });
         Assert.NotNull(fixture.Api.GetCachedSelectedCourses());
+        Assert.NotNull(fixture.Api.GetCachedFavoriteCourses());
 
         await fixture.Api.SetBatchIdAsync(new BatchInfo { batchId = "new-batch" });
 
         Assert.Null(fixture.Api.GetCachedSelectedCourses());
+        Assert.Null(fixture.Api.GetCachedFavoriteCourses());
     }
 
     private static ApiFixture CreateFixture(HttpMessageHandler handler)

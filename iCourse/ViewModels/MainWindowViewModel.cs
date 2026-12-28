@@ -20,6 +20,7 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly Dictionary<string, CourseSelectionStatusItem> statusByCourseId = [];
     private int startInProgress;
     private int selectCoursesInProgress;
+    private int cacheFavoritesInProgress;
 
     [ObservableProperty]
     private bool canLogin = true;
@@ -52,12 +53,14 @@ public partial class MainWindowViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(CanStartSelection))]
     [NotifyCanExecuteChangedFor(nameof(StartSelectCourseCommand))]
     [NotifyCanExecuteChangedFor(nameof(SelectCoursesCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CacheFavoriteCoursesCommand))]
     private bool areAfterLoginButtonsVisible;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanStartSelection))]
     [NotifyCanExecuteChangedFor(nameof(StartSelectCourseCommand))]
     [NotifyCanExecuteChangedFor(nameof(SelectCoursesCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CacheFavoriteCoursesCommand))]
     private bool isSelectionRunning;
 
     [ObservableProperty]
@@ -79,7 +82,10 @@ public partial class MainWindowViewModel : ObservableObject
     private bool isBannerVisible;
 
     [ObservableProperty]
-    private string selectedCourseSummary = "全部收藏";
+    private string cachedFavoriteSummary = "尚未缓存收藏";
+
+    [ObservableProperty]
+    private string selectedCourseSummary = "尚未选择要抢的课程";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsBannerInfo))]
@@ -106,7 +112,8 @@ public partial class MainWindowViewModel : ObservableObject
 
         AutoLogin = credentials.AutoLogin;
         AutoSelectBatch = credentials.AutoSelectBatch;
-        SelectedCourseSummary = "尚未获取课程";
+        CachedFavoriteSummary = "尚未缓存收藏";
+        SelectedCourseSummary = "尚未选择要抢的课程";
 
         messenger.Register<SetBatchFinishedMessage>(this, BatchSelectionFinished);
         messenger.Register<CourseSelectionRunStartedMessage>(this, CourseSelectionRunStarted);
@@ -153,14 +160,14 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     [RelayCommand(CanExecute = nameof(CanStartSelection))]
-    private async Task SelectCourses()
+    private async Task CacheFavoriteCourses()
     {
-        if (!CanStartSelection || Interlocked.CompareExchange(ref selectCoursesInProgress, 1, 0) != 0)
+        if (!CanStartSelection || Interlocked.CompareExchange(ref cacheFavoritesInProgress, 1, 0) != 0)
         {
             return;
         }
 
-        dispatcher.Post(() => ShowBanner("正在读取收藏课程…", SystemBannerSeverity.Info));
+        dispatcher.Post(() => ShowBanner("正在读取并缓存收藏课程…", SystemBannerSeverity.Info));
 
         try
         {
@@ -171,24 +178,11 @@ public partial class MainWindowViewModel : ObservableObject
                 return;
             }
 
-            var selected = await dialogs.SelectFavoriteCoursesAsync(
-                favorites,
-                credentials.SelectedCourseIds);
-            if (selected is null)
-            {
-                dispatcher.Post(() => ClearBanner());
-                return;
-            }
-
-            credentials.SelectedCourseIds = selected.Select(course => course.CourseId).ToList();
-            api.SetSelectedCourses(selected);
             dispatcher.Post(() =>
             {
-                SelectedCourseSummary = selected.Count == favorites.Count
-                    ? "全部收藏"
-                    : $"已选 {selected.Count}/{favorites.Count} 门";
+                CachedFavoriteSummary = $"已缓存 {favorites.Count} 门收藏";
                 ShowBanner(
-                    $"已缓存 {selected.Count} 门课程，开抢时不再拉取列表，直接点「开始选课」即可",
+                    $"已缓存 {favorites.Count} 门收藏，现在可点「选择要抢的课程」挑选（不联网）",
                     SystemBannerSeverity.Info);
             });
         }
@@ -200,8 +194,48 @@ public partial class MainWindowViewModel : ObservableObject
         }
         finally
         {
-            Interlocked.Exchange(ref selectCoursesInProgress, 0);
+            Interlocked.Exchange(ref cacheFavoritesInProgress, 0);
         }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanStartSelection))]
+    private async Task SelectCourses()
+    {
+        if (!CanStartSelection || Interlocked.CompareExchange(ref selectCoursesInProgress, 1, 0) != 0)
+        {
+            return;
+        }
+
+        // 纯本地：只从已缓存的收藏里勾选，绝不再请求收藏列表。
+        var favorites = api.GetCachedFavoriteCourses();
+        if (favorites is null || favorites.Count == 0)
+        {
+            dispatcher.Post(() => ShowBanner(
+                "请先点「缓存收藏课程」获取收藏列表，再挑选要抢的课程",
+                SystemBannerSeverity.Warning));
+            return;
+        }
+
+        var selected = await dialogs.SelectFavoriteCoursesAsync(
+            favorites,
+            credentials.SelectedCourseIds);
+        if (selected is null)
+        {
+            dispatcher.Post(() => ClearBanner());
+            return;
+        }
+
+        credentials.SelectedCourseIds = selected.Select(course => course.CourseId).ToList();
+        api.SetSelectedCourses(selected);
+        dispatcher.Post(() =>
+        {
+            SelectedCourseSummary = selected.Count == favorites.Count
+                ? "全部收藏"
+                : $"已选 {selected.Count}/{favorites.Count} 门";
+            ShowBanner(
+                $"已选 {selected.Count} 门课程，开抢时不再拉取列表，直接点「开始选课」即可",
+                SystemBannerSeverity.Info);
+        });
     }
 
     [RelayCommand(CanExecute = nameof(CanStartSelection))]
@@ -220,13 +254,14 @@ public partial class MainWindowViewModel : ObservableObject
 
         try
         {
-            // 开抢时绝不再请求收藏列表：只使用用户提前获取并缓存的课程。
-            // 若尚未点过「选择要抢的课程」（如刚重启），先提示，不临时拉列表。
+            // 开抢时绝不再请求收藏列表：只使用用户提前缓存并选好的课程。
+            // 若尚未缓存并选好（如刚重启），先提示，不临时拉列表。
             if (api.GetCachedSelectedCourses() is null &&
-                credentials.SelectedCourseIds is not null)
+                (credentials.SelectedCourseIds is not null ||
+                 api.GetCachedFavoriteCourses() is not null))
             {
                 dispatcher.Post(() => ShowBanner(
-                    "重启后需先点「选择要抢的课程」重新获取并缓存课程，开抢不再临时拉列表",
+                    "重启后需先点「缓存收藏课程」，再点「选择要抢的课程」；开抢不再临时拉列表",
                     SystemBannerSeverity.Warning));
                 return;
             }
