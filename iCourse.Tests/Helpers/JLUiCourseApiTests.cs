@@ -151,7 +151,6 @@ public sealed class JLUiCourseApiTests
             logger,
             new UserCredentials(paths),
             new FakeDialogService(),
-            new FakeAppLifetime(),
             new CourseSelectionEngine(
                 new CourseSelectionResponseClassifier(),
                 new AggressiveCourseSelectionDelay(),
@@ -305,16 +304,5 @@ public sealed class JLUiCourseApiTests
             IReadOnlyList<Course> favorites,
             IReadOnlyCollection<string>? selectedCourseIds = null) => Task.FromResult<List<Course>?>(null);
         public Task ShowQueryCoursesAsync() => Task.CompletedTask;
-    }
-
-    private sealed class FakeAppLifetime : IAppLifetime
-    {
-        public void Shutdown()
-        {
-        }
-
-        public void Restart()
-        {
-        }
     }
 }

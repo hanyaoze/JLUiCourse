@@ -16,6 +16,7 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly UserCredentials credentials;
     private readonly IDialogService dialogs;
     private readonly IUiDispatcher dispatcher;
+    private readonly IAppLifetime appLifetime;
     private readonly CourseSelectionModeState selectionMode;
     private readonly Dictionary<string, CourseSelectionStatusItem> statusByCourseId = [];
     private int startInProgress;
@@ -85,6 +86,9 @@ public partial class MainWindowViewModel : ObservableObject
     private bool isBannerVisible;
 
     [ObservableProperty]
+    private bool isSessionWarningVisible;
+
+    [ObservableProperty]
     private string cachedFavoriteSummary = "尚未缓存收藏";
 
     [ObservableProperty]
@@ -101,6 +105,7 @@ public partial class MainWindowViewModel : ObservableObject
         UserCredentials credentials,
         IDialogService dialogs,
         IUiDispatcher dispatcher,
+        IAppLifetime appLifetime,
         IMessenger messenger,
         CourseSelectionModeState? selectionMode = null)
     {
@@ -108,6 +113,7 @@ public partial class MainWindowViewModel : ObservableObject
         this.credentials = credentials;
         this.dialogs = dialogs;
         this.dispatcher = dispatcher;
+        this.appLifetime = appLifetime;
         this.selectionMode = selectionMode ?? new CourseSelectionModeState();
 
         IsScavengeMode = this.selectionMode.IsScavenge;
@@ -123,6 +129,7 @@ public partial class MainWindowViewModel : ObservableObject
         messenger.Register<CourseSelectionStatusChangedMessage>(this, CourseSelectionStatusChanged);
         messenger.Register<CourseSelectionRunCompletedMessage>(this, CourseSelectionRunCompleted);
         messenger.Register<SystemBannerMessage>(this, SystemBannerReceived);
+        messenger.Register<SessionExpiryWarningMessage>(this, SessionWarningReceived);
 
         if (credentials.AutoLogin && !string.IsNullOrEmpty(credentials.Username) && !string.IsNullOrEmpty(credentials.Password))
         {
@@ -344,6 +351,23 @@ public partial class MainWindowViewModel : ObservableObject
     private void StopSelectCourse()
     {
         api.StopSelectClass();
+    }
+
+    [RelayCommand]
+    private void RestartApplication()
+    {
+        appLifetime.Restart();
+    }
+
+    [RelayCommand]
+    private void DismissSessionWarning()
+    {
+        IsSessionWarningVisible = false;
+    }
+
+    private void SessionWarningReceived(object recipient, SessionExpiryWarningMessage message)
+    {
+        dispatcher.Post(() => IsSessionWarningVisible = true);
     }
 
     [RelayCommand]

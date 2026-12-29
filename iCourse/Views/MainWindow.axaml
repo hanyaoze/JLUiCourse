@@ -55,7 +55,7 @@
     <views:LoginControl />
 
     <Grid Grid.Column="1"
-          RowDefinitions="Auto,Auto,*,Auto"
+          RowDefinitions="Auto,Auto,Auto,*,Auto"
           Margin="20,0,0,0">
       <Grid Grid.Row="0"
             ColumnDefinitions="*,Auto,Auto,Auto,Auto"
@@ -98,7 +98,29 @@
                    TextWrapping="Wrap" />
       </Border>
 
-      <DataGrid Grid.Row="2"
+      <Border Grid.Row="2"
+              Classes="selection-banner warning"
+              IsVisible="{Binding IsSessionWarningVisible}"
+              Margin="0,0,0,12">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+          <TextBlock Grid.Column="0"
+                     Text="检测到可能掉线（连续多次返回登录页）。程序不会自动重启，抢课会继续；若确已掉线，可点右侧按钮重启重新登录。"
+                     Foreground="#FFF4F4"
+                     FontWeight="SemiBold"
+                     TextWrapping="Wrap"
+                     VerticalAlignment="Center" />
+          <Button Grid.Column="1"
+                  Content="重启软件"
+                  VerticalAlignment="Center"
+                  Command="{Binding RestartApplicationCommand}" />
+          <Button Grid.Column="2"
+                  Content="忽略"
+                  VerticalAlignment="Center"
+                  Command="{Binding DismissSessionWarningCommand}" />
+        </Grid>
+      </Border>
+
+      <DataGrid Grid.Row="3"
                 ItemsSource="{Binding CourseStatuses}"
                 AutoGenerateColumns="False"
                 IsReadOnly="True"
@@ -160,7 +182,7 @@
         </DataGrid.Columns>
       </DataGrid>
 
-      <ProgressBar Grid.Row="3"
+      <ProgressBar Grid.Row="4"
                    Margin="0,12,0,0"
                    Height="5"
                    IsVisible="{Binding IsProgressVisible}"

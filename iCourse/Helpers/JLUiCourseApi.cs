@@ -16,7 +16,6 @@ public class JLUiCourseApi(
     Logger logger,
     UserCredentials credentials,
     IDialogService dialogs,
-    IAppLifetime lifetime,
     CourseSelectionEngine selectionEngine,
     IMessenger messenger,
     FavoriteCoursesCache cache) : IJLUiCourseApi
@@ -423,18 +422,14 @@ public class JLUiCourseApi(
     {
         _ = Task.Run(async () =>
         {
+            var gate = new SessionExpiryGate();
             while (true)
             {
                 var response = await client.HttpPostAsync("xsxk/sc/clazz/list", null);
-                if (SessionExpiryDetector.IsSessionExpired(response))
+                if (gate.Observe(SessionExpiryDetector.IsSessionExpired(response)))
                 {
-                    messenger.Send(new SystemBannerMessage(
-                        "登录已失效，应用即将重启",
-                        SystemBannerSeverity.Warning));
-                    await dialogs.ShowMessageAsync("掉线提醒", "检测到掉线，将在1秒后重启本软件！");
-                    await Task.Delay(1000);
-                    lifetime.Restart();
-                    return;
+                    // 只提示用户"可能掉线"，由用户决定是否重启，绝不自动重启打断抢课。
+                    messenger.Send(new SessionExpiryWarningMessage());
                 }
 
                 await Task.Delay(1500);

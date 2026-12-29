@@ -86,7 +86,7 @@ public sealed class SelectBatchViewModelTests(HeadlessFixture app)
             logger = new Logger(paths);
             logger.Initialize();
             http = new Http(TimeSpan.FromSeconds(1), logger, Handler);
-            var api = new JLUiCourseApi(logger, Credentials, Dialogs, null!, null!, new StrongReferenceMessenger(), new FavoriteCoursesCache(paths));
+            var api = new JLUiCourseApi(logger, Credentials, Dialogs, null!, new StrongReferenceMessenger(), new FavoriteCoursesCache(paths));
             typeof(JLUiCourseApi).GetField("client", BindingFlags.Instance | BindingFlags.NonPublic)!
                 .SetValue(api, http);
             typeof(JLUiCourseApi).GetField("token", BindingFlags.Instance | BindingFlags.NonPublic)!

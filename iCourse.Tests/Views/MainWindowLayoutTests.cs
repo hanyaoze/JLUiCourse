@@ -84,6 +84,26 @@ public sealed class MainWindowLayoutTests
     }
 
     [Fact]
+    public void MainWindow_ExposesInlineSessionWarningWithRestartAndDismiss()
+    {
+        var document = LoadView("MainWindow.axaml");
+        var warning = Assert.Single(
+            document.Descendants(),
+            element => element.Name.LocalName == "Border" &&
+                AttributeOrDefault(element, "IsVisible") == "{Binding IsSessionWarningVisible}");
+
+        Assert.Equal("selection-banner warning", Attribute(warning, "Classes"));
+        Assert.Contains(
+            warning.Descendants(),
+            element => element.Name.LocalName == "Button" &&
+                Attribute(element, "Command") == "{Binding RestartApplicationCommand}");
+        Assert.Contains(
+            warning.Descendants(),
+            element => element.Name.LocalName == "Button" &&
+                Attribute(element, "Command") == "{Binding DismissSessionWarningCommand}");
+    }
+
+    [Fact]
     public void MessageWindow_IsScrollableAndResizableForLongComparison()
     {
         var document = LoadView("MessageWindow.axaml");

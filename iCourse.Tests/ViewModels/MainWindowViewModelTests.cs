@@ -33,6 +33,7 @@ public sealed class MainWindowViewModelTests
             new UserCredentials(new FakeAppPaths(root)),
             new FakeDialogService(),
             new ImmediateUiDispatcher(),
+            new FakeAppLifetime(),
             new WeakReferenceMessenger(),
             mode);
 
@@ -102,6 +103,7 @@ public sealed class MainWindowViewModelTests
             credentials,
             new FakeDialogService(),
             new ImmediateUiDispatcher(),
+            new FakeAppLifetime(),
             new WeakReferenceMessenger());
 
         viewModel.Username = "student";
@@ -547,6 +549,46 @@ public sealed class MainWindowViewModelTests
     }
 
     [Fact]
+    public void SessionWarningReceived_ShowsInlineNoticeWithoutRestarting()
+    {
+        var lifetime = new FakeAppLifetime();
+        var (viewModel, messenger, _) = CreateViewModel(appLifetime: lifetime);
+
+        Assert.False(viewModel.IsSessionWarningVisible);
+        Assert.Equal(0, lifetime.RestartCount);
+
+        messenger.Send(new SessionExpiryWarningMessage());
+
+        Assert.True(viewModel.IsSessionWarningVisible);
+        Assert.Equal(0, lifetime.RestartCount);
+    }
+
+    [Fact]
+    public void RestartApplicationCommand_RestartsAndDismissSessionWarning()
+    {
+        var lifetime = new FakeAppLifetime();
+        var (viewModel, messenger, _) = CreateViewModel(appLifetime: lifetime);
+        messenger.Send(new SessionExpiryWarningMessage());
+
+        viewModel.RestartApplicationCommand.Execute(null);
+
+        Assert.Equal(1, lifetime.RestartCount);
+    }
+
+    [Fact]
+    public void DismissSessionWarningCommand_HidesNoticeWithoutRestarting()
+    {
+        var lifetime = new FakeAppLifetime();
+        var (viewModel, messenger, _) = CreateViewModel(appLifetime: lifetime);
+        messenger.Send(new SessionExpiryWarningMessage());
+
+        viewModel.DismissSessionWarningCommand.Execute(null);
+
+        Assert.False(viewModel.IsSessionWarningVisible);
+        Assert.Equal(0, lifetime.RestartCount);
+    }
+
+    [Fact]
     public async Task StartWithCachedCourses_DoesNotFetchFavoritesAtStart()
     {
         var api = new FakeApi();
@@ -606,7 +648,8 @@ public sealed class MainWindowViewModelTests
         FakeApi? api = null,
         IUiDispatcher? dispatcher = null,
         FakeDialogService? dialogs = null,
-        UserCredentials? credentials = null)
+        UserCredentials? credentials = null,
+        IAppLifetime? appLifetime = null)
     {
         var root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
@@ -621,6 +664,7 @@ public sealed class MainWindowViewModelTests
             credentials,
             dialogs,
             dispatcher,
+            appLifetime ?? new FakeAppLifetime(),
             messenger);
 
         return (viewModel, messenger, api);
@@ -663,6 +707,15 @@ public sealed class MainWindowViewModelTests
                 action();
             }
         }
+    }
+
+    private sealed class FakeAppLifetime : IAppLifetime
+    {
+        public int RestartCount { get; private set; }
+        public int ShutdownCount { get; private set; }
+
+        public void Restart() => RestartCount++;
+        public void Shutdown() => ShutdownCount++;
     }
 
     private sealed class FakeApi : IJLUiCourseApi
