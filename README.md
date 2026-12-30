@@ -1,5 +1,15 @@
 # JLUiCourse
 
+> [!NOTE]
+> **架构封版 · 同步阻塞式架构（Sync-Blocking Architecture）最终版：`v1.5.0-selective`**
+>
+> `v1.0.0-selective` 至 `v1.5.0-selective` 属于**同步阻塞式抢课架构**：每条通道按「发一次 `addxk` → 等待完整响应（单次超时 5s）→ 分类 → 退避 → 再发下一条」串行循环，发送节奏受响应阻塞（服务器卡顿时最慢约 5–6 秒才发出下一条）。
+>
+> **`v1.5.0-selective` 为该架构的最终版，就此封版**，源码与安装包不再改动；后续针对卡顿/高并发场景的架构调整将以新版本线发布，不在本架构上继续迭代。v1.0.0 ~ v1.5.0 全部保留。
+
+---
+
+
 [![Build](https://github.com/wzyyyyyyy/JLUiCourse/actions/workflows/dotnet.yml/badge.svg)](https://github.com/wzyyyyyyy/JLUiCourse/actions/workflows/dotnet.yml)
 ![downloads](https://img.shields.io/github/downloads/wzyyyyyyy/JLUiCourse/total.svg)
 
