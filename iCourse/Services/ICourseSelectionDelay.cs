@@ -36,11 +36,13 @@ public sealed class AggressiveCourseSelectionDelay : ICourseSelectionDelay
                 ? Random.Shared.Next(ScavengeMinDelayMs, ScavengeMaxDelayMs + 1)
                 : Random.Shared.Next(RushMinDelayMs, RushMaxDelayMs + 1));
 
+    // v1.7 激进测试版：激进模式网络退避封顶 1s→0.5s，配合 0.5s 请求超时，
+    // 卡顿时单通道周期约 1s、双通道约 0.5s 一次；稳态模式保持 250ms 起、封顶 2s 不变。
     public TimeSpan GetNetworkDelay(int failureCount) =>
         ExponentialDelay(
             TimeSpan.FromMilliseconds(mode.IsSteady ? 250 : 100),
             failureCount,
-            mode.IsSteady ? TimeSpan.FromSeconds(2) : TimeSpan.FromSeconds(1));
+            mode.IsSteady ? TimeSpan.FromSeconds(2) : TimeSpan.FromMilliseconds(500));
 
     public TimeSpan GetRateLimitDelay(TimeSpan? retryAfter, int failureCount) =>
         retryAfter is { } requested &&

@@ -20,8 +20,9 @@ public class JLUiCourseApi(
     IMessenger messenger,
     FavoriteCoursesCache cache) : IJLUiCourseApi
 {
-    // 方案 C：单次 HTTP 请求超时从 5s 收紧到 1s，减少服务器卡顿时「等响应」占用通道的时间。
-    private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(1);
+    // v1.7 激进测试版：单次 HTTP 请求超时从 1s 收紧到 0.5s，配合激进网络退避封顶 0.5s，
+    // 使服务器几乎不响应时单通道周期 ≈ 0.5s + 0.5s = 1s，双通道合计 ≈ 0.5s 一次点击。
+    private static readonly TimeSpan RequestTimeout = TimeSpan.FromMilliseconds(500);
 
     private Http client = null!;
     private string username = string.Empty;

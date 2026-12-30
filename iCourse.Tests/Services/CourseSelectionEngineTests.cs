@@ -601,7 +601,7 @@ public sealed class CourseSelectionEngineTests
             Enumerable.Range(0, 100).Select(_ => delay.GetTransientDelay()),
             value => Assert.InRange(value, TimeSpan.FromMilliseconds(40), TimeSpan.FromMilliseconds(100)));
         Assert.Equal(TimeSpan.FromMilliseconds(100), delay.GetNetworkDelay(1));
-        Assert.Equal(TimeSpan.FromSeconds(1), delay.GetNetworkDelay(100));
+        Assert.Equal(TimeSpan.FromMilliseconds(500), delay.GetNetworkDelay(100));
         Assert.Equal(TimeSpan.FromMilliseconds(250), delay.GetRateLimitDelay(null, 1));
         Assert.Equal(TimeSpan.FromSeconds(2), delay.GetRateLimitDelay(null, 100));
     }
