@@ -20,6 +20,9 @@ public class JLUiCourseApi(
     IMessenger messenger,
     FavoriteCoursesCache cache) : IJLUiCourseApi
 {
+    // 方案 C：单次 HTTP 请求超时从 5s 收紧到 1s，减少服务器卡顿时「等响应」占用通道的时间。
+    private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(1);
+
     private Http client = null!;
     private string username = string.Empty;
     private string password = string.Empty;
@@ -45,7 +48,7 @@ public class JLUiCourseApi(
 
     public async Task LoginAsync(string username_, string password_)
     {
-        client = new Http(TimeSpan.FromSeconds(5), logger);
+        client = new Http(RequestTimeout, logger);
         username = username_;
         password = password_;
 
