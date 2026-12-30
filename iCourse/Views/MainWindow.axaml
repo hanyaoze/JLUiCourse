@@ -55,7 +55,7 @@
     <views:LoginControl />
 
     <Grid Grid.Column="1"
-          RowDefinitions="Auto,Auto,Auto,*,Auto"
+          RowDefinitions="Auto,Auto,Auto,*,Auto,Auto"
           Margin="20,0,0,0">
       <Grid Grid.Row="0"
             ColumnDefinitions="*,Auto,Auto,Auto,Auto"
@@ -179,11 +179,59 @@
               </DataTemplate>
             </DataGridTemplateColumn.CellTemplate>
           </DataGridTemplateColumn>
+          <DataGridTemplateColumn Header="是否已选中" Width="88">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate>
+                <Border Classes="status-badge"
+                        Classes.success="{Binding IsSelected}"
+                        IsVisible="{Binding IsSelected}"
+                        HorizontalAlignment="Center">
+                  <TextBlock Text="{Binding SelectedText}"
+                             Foreground="#FFFFFF"
+                             FontWeight="SemiBold"
+                             HorizontalAlignment="Center" />
+                </Border>
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
         </DataGrid.Columns>
       </DataGrid>
 
-      <ProgressBar Grid.Row="4"
-                   Margin="0,12,0,0"
+      <Border Grid.Row="4"
+              Margin="0,10,0,0"
+              BorderBrush="#454A53"
+              BorderThickness="1"
+              CornerRadius="4"
+              Background="#1E2024"
+              IsVisible="{Binding IsProgressVisible}"
+              Height="120">
+        <Grid RowDefinitions="Auto,*">
+          <TextBlock Grid.Row="0"
+                     Text="实时结果（按收到顺序滚动，高峰下可能不对应最近一次发送）"
+                     Foreground="#B8C0CC"
+                     FontSize="11"
+                     Margin="8,5,8,2" />
+          <ScrollViewer Grid.Row="1"
+                        x:Name="SelectionLogScroll"
+                        VerticalScrollBarVisibility="Auto"
+                        HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl ItemsSource="{Binding SelectionLogs}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding}"
+                             Foreground="#D7DDE6"
+                             FontSize="11"
+                             TextWrapping="NoWrap"
+                             Margin="8,1" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </Grid>
+      </Border>
+
+      <ProgressBar Grid.Row="5"
+                   Margin="0,10,0,0"
                    Height="5"
                    IsVisible="{Binding IsProgressVisible}"
                    Minimum="0"

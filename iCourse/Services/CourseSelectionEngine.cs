@@ -4,7 +4,7 @@ using iCourse.Models;
 
 namespace iCourse.Services;
 
-public sealed class CourseSelectionEngine
+public sealed class CourseSelectionEngine : ICourseSelectionEngine
 {
     private readonly CourseSelectionResponseClassifier classifier;
     private readonly ICourseSelectionDelay delay;
@@ -47,7 +47,8 @@ public sealed class CourseSelectionEngine
         IReadOnlyList<Course> courses,
         ICourseSelectionTransport transport,
         Action<CourseSelectionSnapshot> progress,
-        CancellationToken token)
+        CancellationToken token,
+        Action<CourseSelectionLogEntry>? onLog = null)
     {
         ArgumentNullException.ThrowIfNull(courses);
         ArgumentNullException.ThrowIfNull(transport);

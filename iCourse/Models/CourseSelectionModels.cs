@@ -59,4 +59,13 @@ public sealed record CourseSelectionSnapshot(
 public sealed record CourseSelectionOptions(
     int LanesPerCourse = 2,
     int MaxConcurrency = 20,
-    int UnknownResponseLimit = 60);
+    int UnknownResponseLimit = 60,
+    int MaxInFlightPerCourse = 3);
+
+/// <summary>一条实时回收到的抢课响应日志（用于滚动日志区）。</summary>
+public sealed record CourseSelectionLogEntry(
+    string CourseId,
+    string CourseName,
+    string Text,
+    CourseSelectionDecision Decision,
+    DateTime Timestamp);

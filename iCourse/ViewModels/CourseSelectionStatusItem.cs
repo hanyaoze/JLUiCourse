@@ -74,6 +74,11 @@ public sealed class CourseSelectionStatusItem : ObservableObject
 
     public bool IsFailed => State == CourseSelectionState.Failed;
 
+    /// <summary>是否已选中：复用分类器成功判定（code==200 / 已在选课结果中）。</summary>
+    public bool IsSelected => IsSucceeded;
+
+    public string SelectedText => IsSelected ? "已选中" : "—";
+
     public void Apply(CourseSelectionSnapshot snapshot)
     {
         if (snapshot.CourseId != CourseId || snapshot.Version <= Version)
@@ -102,6 +107,8 @@ public sealed class CourseSelectionStatusItem : ObservableObject
             OnPropertyChanged(nameof(IsBackingOff));
             OnPropertyChanged(nameof(IsSucceeded));
             OnPropertyChanged(nameof(IsFailed));
+            OnPropertyChanged(nameof(IsSelected));
+            OnPropertyChanged(nameof(SelectedText));
         }
     }
 

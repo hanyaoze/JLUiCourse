@@ -127,6 +127,7 @@ public partial class MainWindowViewModel : ObservableObject
         messenger.Register<SetBatchFinishedMessage>(this, BatchSelectionFinished);
         messenger.Register<CourseSelectionRunStartedMessage>(this, CourseSelectionRunStarted);
         messenger.Register<CourseSelectionStatusChangedMessage>(this, CourseSelectionStatusChanged);
+        messenger.Register<CourseSelectionLogMessage>(this, CourseSelectionLogReceived);
         messenger.Register<CourseSelectionRunCompletedMessage>(this, CourseSelectionRunCompleted);
         messenger.Register<SystemBannerMessage>(this, SystemBannerReceived);
         messenger.Register<SessionExpiryWarningMessage>(this, SessionWarningReceived);
@@ -139,7 +140,11 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
+    private const int MaxLogEntries = 500;
+
     public ObservableCollection<CourseSelectionStatusItem> CourseStatuses { get; } = [];
+
+    public ObservableCollection<string> SelectionLogs { get; } = [];
 
     public bool CanStartSelection => AreAfterLoginButtonsVisible && !IsSelectionRunning;
 
@@ -391,6 +396,7 @@ public partial class MainWindowViewModel : ObservableObject
         {
             CourseStatuses.Clear();
             statusByCourseId.Clear();
+            SelectionLogs.Clear();
 
             foreach (var snapshot in message.Snapshots)
             {
@@ -420,6 +426,27 @@ public partial class MainWindowViewModel : ObservableObject
                 row.Apply(message.Snapshot);
                 RecalculateSummary();
             }
+        });
+    }
+
+    private void CourseSelectionLogReceived(object recipient, CourseSelectionLogMessage message)
+    {
+        dispatcher.Post(() =>
+        {
+            if (SelectionLogs.Count >= MaxLogEntries)
+            {
+                SelectionLogs.RemoveAt(0);
+            }
+
+            var entry = message.Entry;
+            var tag = entry.Decision switch
+            {
+                CourseSelectionDecision.Success => "成功",
+                CourseSelectionDecision.TerminalFailure => "终止",
+                CourseSelectionDecision.RateLimited => "限流",
+                _ => "重试"
+            };
+            SelectionLogs.Add($"[{entry.Timestamp:HH:mm:ss}] {entry.CourseName} · {tag} · {entry.Text}");
         });
     }
 

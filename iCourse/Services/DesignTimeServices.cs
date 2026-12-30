@@ -23,7 +23,7 @@ public static class DesignTimeServices
         services.AddSingleton<CourseSelectionModeState>();
         services.AddSingleton<CourseSelectionResponseClassifier>();
         services.AddSingleton<ICourseSelectionDelay, AggressiveCourseSelectionDelay>();
-        services.AddSingleton<CourseSelectionEngine>();
+        services.AddSingleton<ICourseSelectionEngine, PipelineCourseSelectionEngine>();
         services.AddSingleton<JLUiCourseApi>();
         services.AddSingleton<IJLUiCourseApi>(provider => provider.GetRequiredService<JLUiCourseApi>());
         return services.BuildServiceProvider();

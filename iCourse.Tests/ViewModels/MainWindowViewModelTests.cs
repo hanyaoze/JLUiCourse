@@ -156,12 +156,37 @@ public sealed class MainWindowViewModelTests
         Assert.Equal("1.2 秒", row.ElapsedText);
         Assert.Equal("选课成功", row.LatestResult);
         Assert.True(row.IsSucceeded);
+        Assert.True(row.IsSelected);
+        Assert.Equal("已选中", row.SelectedText);
         Assert.False(row.IsRacing);
         Assert.Equal(1, viewModel.TotalCount);
         Assert.Equal(0, viewModel.RunningCount);
         Assert.Equal(1, viewModel.SucceededCount);
         Assert.Equal(0, viewModel.FailedCount);
         Assert.Equal(100, viewModel.ProgressValue);
+    }
+
+    [Fact]
+    public void RealtimeLogs_AppendInOrderAndClearOnRunStarted()
+    {
+        var (viewModel, messenger, _) = CreateViewModel();
+        messenger.Send(new CourseSelectionRunStartedMessage(
+            [Snapshot("course-1", CourseSelectionState.Waiting, version: 0)]));
+
+        messenger.Send(new CourseSelectionLogMessage(
+            new CourseSelectionLogEntry("course-1", "高等数学", "选课成功", CourseSelectionDecision.Success, new DateTime(2026, 12, 30, 10, 0, 1))));
+        messenger.Send(new CourseSelectionLogMessage(
+            new CourseSelectionLogEntry("course-1", "高等数学", "系统繁忙", CourseSelectionDecision.Retry, new DateTime(2026, 12, 30, 10, 0, 2))));
+
+        Assert.Equal(2, viewModel.SelectionLogs.Count);
+        Assert.Contains("成功", viewModel.SelectionLogs[0]);
+        Assert.Contains("高等数学", viewModel.SelectionLogs[0]);
+        Assert.Contains("重试", viewModel.SelectionLogs[1]);
+        Assert.Contains("系统繁忙", viewModel.SelectionLogs[1]);
+
+        messenger.Send(new CourseSelectionRunStartedMessage(
+            [Snapshot("course-1", CourseSelectionState.Waiting, version: 0)]));
+        Assert.Empty(viewModel.SelectionLogs);
     }
 
     [Fact]

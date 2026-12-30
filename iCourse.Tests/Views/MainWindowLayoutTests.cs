@@ -19,13 +19,21 @@ public sealed class MainWindowLayoutTests
             dataGrid.Elements(),
             element => element.Name.LocalName == "DataGrid.Columns").Elements().ToList();
         Assert.Equal(
-            ["课程", "状态", "尝试次数", "耗时", "最新结果"],
+            ["课程", "状态", "尝试次数", "耗时", "最新结果", "是否已选中"],
             columns.Select(column => Attribute(column, "Header")));
 
         AssertWrappedTemplateColumn(columns, "课程", "CourseName");
         AssertWrappedTemplateColumn(columns, "最新结果", "LatestResult");
         AssertTextColumnBinding(columns, "尝试次数", "AttemptCount");
         AssertTextColumnBinding(columns, "耗时", "ElapsedText");
+
+        var selectedColumn = Column(columns, "是否已选中");
+        Assert.Equal("DataGridTemplateColumn", selectedColumn.Name.LocalName);
+        var selectedBorder = Assert.Single(
+            selectedColumn.Descendants(),
+            element => element.Name.LocalName == "Border");
+        Assert.Equal("{Binding IsSelected}", Attribute(selectedBorder, "IsVisible"));
+        Assert.Equal("{Binding SelectedText}", Attribute(SingleElement(selectedColumn, "TextBlock"), "Text"));
 
         var statusColumn = Column(columns, "状态");
         Assert.Equal("DataGridTemplateColumn", statusColumn.Name.LocalName);
@@ -184,6 +192,20 @@ public sealed class MainWindowLayoutTests
                 AttributeOrDefault(element, "Content") == "稳态低速");
         Assert.Equal("{Binding IsSteadyMode, Mode=TwoWay}", Attribute(steady, "IsChecked"));
         Assert.False(string.IsNullOrWhiteSpace(AttributeOrDefault(steady, "ToolTip.Tip")));
+    }
+
+    [Fact]
+    public void MainWindow_ExposesScrollingRealtimeLogArea()
+    {
+        var document = LoadView("MainWindow.axaml");
+        var scroll = Assert.Single(
+            document.Descendants(),
+            element => element.Name.LocalName == "ScrollViewer" &&
+                AttributeOrDefault(element, "Name") == "SelectionLogScroll");
+        Assert.Equal("Auto", Attribute(scroll, "VerticalScrollBarVisibility"));
+        Assert.Contains(
+            document.Descendants().SelectMany(element => element.Attributes()),
+            attribute => attribute.Value == "{Binding SelectionLogs}");
     }
 
     [Fact]

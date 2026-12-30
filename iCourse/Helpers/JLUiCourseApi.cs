@@ -16,7 +16,7 @@ public class JLUiCourseApi(
     Logger logger,
     UserCredentials credentials,
     IDialogService dialogs,
-    CourseSelectionEngine selectionEngine,
+    ICourseSelectionEngine selectionEngine,
     IMessenger messenger,
     FavoriteCoursesCache cache) : IJLUiCourseApi
 {
@@ -228,7 +228,8 @@ public class JLUiCourseApi(
                 transport,
                 snapshot => messenger.Send(
                     new CourseSelectionStatusChangedMessage(snapshot)),
-                runToken);
+                runToken,
+                log => messenger.Send(new CourseSelectionLogMessage(log)));
 
             wasCancelled = runToken.IsCancellationRequested;
             LogSelectionResults(results, wasCancelled);
